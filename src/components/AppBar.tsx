@@ -1,30 +1,21 @@
 import { ROYALTY_AND_LEGACY } from '../lib/packs.ts';
 import {
   CaretLeft,
-  Rows,
-  Check,
   GearSix,
   Highlighter,
   ShareNetwork,
   Newspaper,
   FileImage,
-  Coins,
-  ImageSquare,
-  User,
   BookOpenText,
   Crown,
   Eye,
-  EyeSlash,
   Funnel,
-  Globe,
   House,
   LinkSimple,
   ListNumbers,
-  MagicWand,
   MagnifyingGlass,
   ArrowClockwise,
   ArrowCounterClockwise,
-  TreeStructure,
   UserPlus,
   type Icon,
 } from '../icons.ts';
@@ -38,7 +29,6 @@ import { AUTOSAVE_KEY } from '../lib/autosave.ts';
 import { recentErrors } from '../lib/errorLog.ts';
 import { draftKB, problemReport, reportEnv } from '../lib/problemReport.ts';
 import { filterCounts } from '../lib/filterCount.ts';
-import type { LinksView } from '../lib/family.ts';
 import { REDO_KEYS, UNDO_KEYS, redoTip, undoTip } from '../lib/undoNames.ts';
 import { StepTip } from './StepText.tsx';
 import { BUILD } from '../lib/build.ts';
@@ -46,19 +36,9 @@ import { OverflowMenu } from './OverflowMenu.tsx';
 import { dynastyIndex } from '../lib/dynastyMenu.ts';
 import { SavePopupBody, type SaveView } from './SaveStatus.tsx';
 import { ToolButton } from './ToolButton.tsx';
+import { ViewMenu } from './ViewMenu.tsx';
 
 /** The family-links views, in the menu's order: most shown to least. */
-const LINK_VIEWS: { view: LinksView; icon: Icon; label: string; note?: string }[] = [
-  { view: 'all', icon: TreeStructure, label: 'All' },
-  {
-    view: 'inside',
-    icon: House,
-    label: 'Only inside households',
-    note: 'Lines between households hide',
-  },
-  { view: 'none', icon: EyeSlash, label: 'Hidden' },
-];
-
 /** What the board draws, in words: the View button's name and its More entry on a phone. */
 function layersNote(wb: WhiteboardApi): string {
   const links = wb.familyFocus
@@ -411,155 +391,16 @@ export function AppBar({
   );
 
   const linksMenu = (
-    <div
+    <ViewMenu
       ref={linksPopRef}
-      className={linksFrom === 'tabs' ? 'pop pop--links pop--fromtabs' : 'pop pop--links'}
-      role="menu"
-      aria-label="View: family links and boxes"
-      style={linksFrom === 'tabs' ? undefined : linksPopStyle}
-    >
-      <div className="pop__head" aria-hidden="true">
-        Show family links
-      </div>
-      {LINK_VIEWS.map(({ view, icon: Glyph, label, note }) => {
-        const on = wb.linksView === view;
-        return (
-          <button
-            key={view}
-            type="button"
-            role="menuitemradio"
-            aria-checked={on}
-            onClick={() => {
-              wb.setLinksView(view);
-              closeLinks();
-            }}
-          >
-            <Glyph aria-hidden="true" />
-            <span className="pop__text">
-              {label}
-              {note && <small>{note}</small>}
-            </span>
-            {on && <Check className="pop__check" aria-hidden="true" />}
-          </button>
-        );
-      })}
-      {/* What the board draws, in one place: links, then boxes. */}
-      <span className="pop__rule" aria-hidden="true" />
-      <div className="pop__head" aria-hidden="true">
-        Show boxes
-      </div>
-      {(
-        [
-          ['groups', House, 'Household boxes'],
-          ['worlds', Globe, 'World boxes'],
-          // Beside each household's tag; its plan has it either way.
-          ['funds', Coins, 'Household funds'],
-        ] as const
-      ).map(([layer, Glyph, label]) => (
-        <button
-          key={layer}
-          type="button"
-          role="menuitemcheckbox"
-          aria-checked={wb.show[layer]}
-          onClick={() => {
-            wb.toggleShow(layer);
-            closeLinks();
-          }}
-        >
-          <Glyph aria-hidden="true" />
-          <span className="pop__text">{label}</span>
-          {wb.show[layer] && <Check className="pop__check" aria-hidden="true" />}
-        </button>
-      ))}
-      {/* Photos you add in a sim's editor; the silhouettes only while photos show. */}
-      <span className="pop__rule" aria-hidden="true" />
-      <div className="pop__head" aria-hidden="true">
-        Show on cards
-      </div>
-      <button
-        type="button"
-        role="menuitemcheckbox"
-        aria-checked={wb.show.photos}
-        onClick={() => {
-          wb.toggleShow('photos');
-          closeLinks();
-        }}
-      >
-        <ImageSquare aria-hidden="true" />
-        <span className="pop__text">
-          Photos
-          <small>{wb.photoUrls.size ? `${wb.photoUrls.size} in this browser` : 'Add one in a sim’s editor'}</small>
-        </span>
-        {wb.show.photos && <Check className="pop__check" aria-hidden="true" />}
-      </button>
-      <button
-        type="button"
-        role="menuitemcheckbox"
-        aria-checked={wb.show.silhouettes}
-        disabled={!wb.show.photos}
-        onClick={() => {
-          wb.toggleShow('silhouettes');
-          closeLinks();
-        }}
-      >
-        <User aria-hidden="true" />
-        <span className="pop__text">
-          Silhouettes until young adult
-          <small>Infants to teens, in place of their photo</small>
-        </span>
-        {wb.show.silhouettes && wb.show.photos && <Check className="pop__check" aria-hidden="true" />}
-      </button>
-      {/* How the cards are arranged: your board's places, or rows by generation (a view: nothing moves). */}
-      <span className="pop__rule" aria-hidden="true" />
-      <div className="pop__head" aria-hidden="true">
-        Arrange
-      </div>
-      {(
-        [
-          [null, House, 'By household and world', 'Your board as you arranged it'],
-          ['known', Rows, 'By generation, from the oldest known', 'Gen 1 is the oldest ancestors, living or passed away'],
-          ['living', Rows, 'By generation, from the oldest living', 'Gen 1 is the oldest living; those passed away sit above'],
-        ] as const
-      ).map(([mode, Glyph, label, note]) => (
-        <button
-          key={mode ?? 'board'}
-          type="button"
-          role="menuitemradio"
-          aria-checked={wb.genView === mode}
-          className="pop__noted"
-          onClick={() => {
-            closeLinks();
-            if (wb.genView !== mode) {
-              trackAction(mode ? `/action/generations/${mode}` : '/action/generations/off');
-              wb.setGenView(mode);
-            }
-          }}
-        >
-          <Glyph aria-hidden="true" />
-          <span className="pop__text">
-            {label}
-            <small>{note}</small>
-          </span>
-          {wb.genView === mode && <Check className="pop__check" aria-hidden="true" />}
-        </button>
-      ))}
-      <button
-        type="button"
-        role="menuitem"
-        className="pop__noted"
-        disabled={!!wb.genView}
-        onClick={() => {
-          closeLinks();
-          organise();
-        }}
-      >
-        <MagicWand aria-hidden="true" />
-        <span className="pop__text">
-          Organise
-          <small>{wb.genView ? 'Arranges your board by household: switch back to it first' : 'Arrange the board like the starter one'}</small>
-        </span>
-      </button>
-    </div>
+      wb={wb}
+      fromTabs={linksFrom === 'tabs'}
+      style={linksPopStyle}
+      onOrganise={() => {
+        closeLinks();
+        organise();
+      }}
+    />
   );
 
   /** The phone's tabs: Show (Highlight, Filters, View), Play, Dynasties, Story, Share. */
