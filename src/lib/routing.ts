@@ -813,7 +813,7 @@ export function endArrow(pts: Point[]): Arrow | null {
 }
 
 /** Arrowhead leaving `at` (its base) along `dir`. */
-function leaveArrow(at: Point, dir: Point): Arrow {
+export function leaveArrow(at: Point, dir: Point): Arrow {
   return { tip: [at[0] + dir[0] * ARROW_LEN, at[1] + dir[1] * ARROW_LEN], dir };
 }
 

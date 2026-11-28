@@ -1081,7 +1081,7 @@ export function useWhiteboard() {
       return computeEdgeRenderData({ nodes: viewNodes, edges: viewEdges, groups, show, packVis: nodeVis, fastRoute, cache: routeCache });
     }
     // By generation: the tree's own lines, and the few links a tree can't show drawn the usual way,
-    // with no household or world boxes to go round. No arrowheads or household dashes: rows say who came first.
+    // with no household or world boxes to go round. Arrowheads as on the household board; no household dashes.
     const tree = genTreeEdges(genLaid.links, viewById, viewEdges, new Set(viewEdges.map((e) => e.id)), nodeVis);
     const rest = computeEdgeRenderData({
       nodes: viewNodes,
@@ -1093,8 +1093,8 @@ export function useWhiteboard() {
       cache: routeCache,
     });
     return {
-      blood: [...tree.blood, ...rest.blood.map(({ arrows: _a, cross: _c, ...p }) => p)],
-      unions: [...tree.unions, ...rest.unions.map(({ arrows: _a, cross: _c, ...u }) => u)],
+      blood: [...tree.blood, ...rest.blood.map(({ cross: _c, ...p }) => p)],
+      unions: [...tree.unions, ...rest.unions.map(({ cross: _c, ...u }) => u)],
       customs: rest.customs,
       secrets: [...(tree.secrets ?? []), ...(rest.secrets ?? [])],
       rects: rest.rects,

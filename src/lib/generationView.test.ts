@@ -263,12 +263,20 @@ describe('generations', () => {
     assert.deepEqual({ behind, crossings, shared }, { behind: 0, crossings: 0, shared: 0 });
   });
 
-  it('draws no arrowheads and no household dashes by generation', () => {
+  it('draws arrowheads as on the household board, and no household dashes, by generation', () => {
     const fam = [sim('A'), sim('B', { gid: 'W||Y' }), sim('C', { age: 'Child', gid: 'W||Z' })];
-    const { data } = lineFaults(fam, [wed('A', 'B'), parent('A', 'C'), parent('B', 'C')]);
-    assert.ok(data.blood.every((b) => !b.arrows && !b.cross));
-    assert.ok(data.unions.every((u) => !u.arrows && !u.cross));
+    const { data, laid } = lineFaults(fam, [wed('A', 'B'), parent('A', 'C'), parent('B', 'C')]);
+    assert.ok(data.blood.every((b) => !b.cross));
+    assert.ok(data.unions.every((u) => !u.cross));
     assert.equal(data.unions.length, 1);
+    // Into each partner's card, sideways.
+    assert.deepEqual(data.unions[0]!.arrows!.map((a) => a.dir).sort(), [[-1, 0], [1, 0]]);
+    const arrows = data.blood.flatMap((b) => b.arrows ?? []);
+    const c = laid.C!;
+    // Out of the couple's badge, and into the child's card, both pointing down.
+    assert.equal(arrows.length, 2);
+    assert.ok(arrows.every((a) => a.dir[0] === 0 && a.dir[1] === 1));
+    assert.ok(arrows.some((a) => a.tip[0] === c.x + c.w / 2 && a.tip[1] === c.y));
   });
 
   it('names each row for the column on the left, in full and short, and hides it when rows are too close', () => {

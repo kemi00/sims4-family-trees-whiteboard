@@ -1,7 +1,8 @@
 import { PILL_H, STUB } from './constants.ts';
 import { GEN_ROW_GAP, type GenLinks } from './generationView.ts';
+import { endArrow, leaveArrow } from './routing.ts';
 import { isUserE } from './utils.ts';
-import type { BloodPath, BloodVert, Edge, EdgeRenderData, Point, SecretMark, SimNode, UnionRender } from '../types/whiteboard.ts';
+import type { Arrow, BloodPath, BloodVert, Edge, EdgeRenderData, Point, SecretMark, SimNode, UnionRender } from '../types/whiteboard.ts';
 
 /** How far a bar moves down when another family's bar already runs there. */
 const BAR_STEP = 12;
@@ -47,8 +48,10 @@ export function pairLine(a: SimNode, b: SimNode): { pts: Point[]; rx: number; ry
  * The generation view's family lines, from the tree the layout made
  * (GenLinks): each couple's line with its badge; one stem from the badge (or
  * a parent alone) down to a bar over their children, and a drop to each.
- * No arrowheads: the rows say who came first. Only links in `shown`
- * between cards `vis` lets through are drawn.
+ * Arrowheads as on the household board, so a long tree reads who comes
+ * from whom: into each partner's card, out of a couple's badge, and into
+ * each child's card. Only links in `shown` between cards `vis` lets
+ * through are drawn.
  */
 export function genTreeEdges(
   links: GenLinks,
@@ -83,6 +86,8 @@ export function genTreeEdges(
     const us = c.edgeIds.filter((id) => shown.has(id)).map((id) => edgeById.get(id)!);
     if (!us.length) continue;
     rings.set(pairKey(c.a, c.b), [line.rx, line.ry + PILL_H / 2]);
+    // Into each partner's card, at both ends of the line.
+    const arrows = [endArrow([...line.pts].reverse()), endArrow(line.pts)].filter((a): a is Arrow => !!a);
     for (const e of us) {
       unions.push({
         edgeId: e.id,
@@ -92,6 +97,7 @@ export function genTreeEdges(
         pts: line.pts.map((p) => p.join(',')).join(' '),
         rx: line.rx,
         ry: line.ry,
+        arrows,
         isUser: isUserE(e),
         ...(e.type === 'romance' && e.secret ? { secret: true } : {}),
         ...((e.type === 'marriage' || e.type === 'romance') && e.ending ? { ending: true as const } : {}),
@@ -118,9 +124,13 @@ export function genTreeEdges(
     const all = kids.flatMap((k) => k.ls.map((e) => e.id));
     let ax: number;
     let ay: number;
+    let fromRing = false;
     if (ps.length === 2) {
       const ring = rings.get(pairKey(ps[0]!.id, ps[1]!.id));
-      if (ring) [ax, ay] = ring;
+      if (ring) {
+        [ax, ay] = ring;
+        fromRing = true;
+      }
       else {
         // Co-parents with no partner link: a plain line between them, the children's stem from its middle.
         const line = pairLine(ps[0]!, ps[1]!);
@@ -146,6 +156,8 @@ export function genTreeEdges(
         [ax, ay],
         [ax, barY],
       ],
+      // Out of the couple's badge, down to their children.
+      ...(fromRing ? { arrows: [leaveArrow([ax, ay], [0, 1])] } : {}),
     });
     if (maxX - minX > 0.5) {
       blood.push({
@@ -158,13 +170,12 @@ export function genTreeEdges(
     }
     for (const { n, ls } of kids) {
       const cx = n.x + n.w / 2;
-      blood.push({
-        ids: ls.map((e) => e.id),
-        pts: [
-          [cx, barY],
-          [cx, n.y],
-        ],
-      });
+      const drop: Point[] = [
+        [cx, barY],
+        [cx, n.y],
+      ];
+      const into = endArrow(drop);
+      blood.push({ ids: ls.map((e) => e.id), pts: drop, ...(into ? { arrows: [into] } : {}) });
       const secret = ls.filter((e) => e.secret).map((e) => e.id);
       if (secret.length) secrets.push({ child: n.id, at: [cx, n.y - STUB / 2], ids: secret });
     }
