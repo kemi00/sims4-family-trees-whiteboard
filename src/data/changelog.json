@@ -1,6 +1,11 @@
 {
  "entries": [
   {
+   "sha": "236ee92",
+   "date": "2026-11-28",
+   "text": "Filters is cleaner: plain rows with switches, and Games and Play say what they hide. A parent line fades when everyone it joins has passed away, as a couple's line does."
+  },
+  {
    "sha": "c2f2015",
    "date": "2026-11-28",
    "text": "The View menu is cleaner and half as tall: one-of-a-few choices side by side, on/off as switches, and it stays open while you change things. Boxes grey out by generation, where none are drawn."
