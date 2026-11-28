@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { familyTreeOf, genRailLines, genRailShown, generationLayout, generations } from './generationView.ts';
-import { genTreeEdges } from './genTreeLines.ts';
+import { genTreeEdges, partnerVerts } from './genTreeLines.ts';
+import { hopD } from './routing.ts';
 import type { Edge, SimNode } from '../types/whiteboard.ts';
 
 const sim = (id: string, extra: Partial<SimNode> = {}): SimNode =>
@@ -278,6 +279,20 @@ describe('generations', () => {
     const { rows } = generationLayout([sim('A'), sim('B', { age: 'Child' })], [parent('A', 'B')], 'known');
     assert.ok(rows.every((r) => r.h === 100));
     assert.ok(genRailShown(0.5) && !genRailShown(0.05));
+  });
+
+  it('hops a family’s bar over a partner’s long line where, by the oldest known, it has to cross one', () => {
+    // A wife who married in stands in Gen 1, her line coming down from her card into her husband's side two rows below.
+    const unions = [{ edgeId: 'w', type: 'marriage' as const, a: 'Kid', b: 'Wife', pts: '300,550 440,550 440,100', rx: 370, ry: 550, isUser: false }];
+    const verts = partnerVerts(unions);
+    assert.deepEqual(verts, [{ x: 440, y1: 100, y2: 550, pi: -1 }]);
+    // Gran's bar, in the gap under Gen 1, crosses it: it hops there, and only there.
+    const bar: [number, number][] = [
+      [200, 175],
+      [700, 175],
+    ];
+    assert.equal((hopD(bar, verts, 0).match(/ A 5 5 /g) ?? []).length, 1);
+    assert.equal(hopD([[200, 600], [700, 600]], verts, 0).includes(' A '), false, 'no hop where the line does not run');
   });
 });
 

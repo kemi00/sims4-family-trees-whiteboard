@@ -1,7 +1,7 @@
 import { PILL_H, STUB } from './constants.ts';
 import { GEN_ROW_GAP, type GenLinks } from './generationView.ts';
 import { isUserE } from './utils.ts';
-import type { BloodPath, Edge, EdgeRenderData, Point, SecretMark, SimNode, UnionRender } from '../types/whiteboard.ts';
+import type { BloodPath, BloodVert, Edge, EdgeRenderData, Point, SecretMark, SimNode, UnionRender } from '../types/whiteboard.ts';
 
 /** How far a bar moves down when another family's bar already runs there. */
 const BAR_STEP = 12;
@@ -196,4 +196,21 @@ export function genTreeEdges(
   }
 
   return { blood, unions, customs: [], ...(secrets.length ? { secrets } : {}), rects: [] };
+}
+
+/**
+ * The upright stretches of partners' lines, for a family's bar to hop over
+ * where it must cross one (a partner who married in stands rows above the
+ * other, by the oldest known): `pi` -1, no parent line's own.
+ */
+export function partnerVerts(unions: readonly UnionRender[]): BloodVert[] {
+  const out: BloodVert[] = [];
+  for (const u of unions) {
+    const pts = u.pts.split(' ').map((p) => p.split(',').map(Number) as Point);
+    for (let i = 1; i < pts.length; i++) {
+      const [a, b] = [pts[i - 1]!, pts[i]!];
+      if (Math.abs(a[0] - b[0]) < 0.5 && Math.abs(a[1] - b[1]) > 1) out.push({ x: a[0], y1: Math.min(a[1], b[1]), y2: Math.max(a[1], b[1]), pi: -1 });
+    }
+  }
+  return out;
 }

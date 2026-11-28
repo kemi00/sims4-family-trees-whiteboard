@@ -15,7 +15,7 @@ import { chronicleEntry, mergeChronicles, withEntry, type ChronicleEntry } from 
 import { cardYearsText, deathWindows, simYears, unionDays, yearLabel } from '../lib/calendar.ts';
 import { boardMarkers } from '../lib/markers.ts';
 import { familyTreeOf, generationLayout, genRailShown, genRailWidth, type GenMode } from '../lib/generationView.ts';
-import { genTreeEdges } from '../lib/genTreeLines.ts';
+import { genTreeEdges, partnerVerts } from '../lib/genTreeLines.ts';
 import { cardPhoto, deletePhoto, loadPhotos, photoFromFile, photosForFile, photosFromFile, savePhoto } from '../lib/photos.ts';
 import type { WeekScope } from '../lib/weekTodo.ts';
 import { pastEdges, pastView } from '../lib/lookBack.ts';
@@ -1154,10 +1154,11 @@ export function useWhiteboard() {
   /** The room the Free lots boxes take: anything the board places goes around it. */
   const lotRoom = useMemo(() => [...lotBoxes.values()].map((b) => ({ l: b.l, t: b.t, r: b.r, b: b.b })), [lotBoxes]);
 
-  const bloodVertsMemo = useMemo(
-    () => bloodVerts(edgeData.blood),
-    [edgeData.blood],
-  );
+  const bloodVertsMemo = useMemo(() => {
+    const verts = bloodVerts(edgeData.blood);
+    // By generation a partner can stand rows above the other: a family's bar hops over that long line too.
+    return genView ? [...verts, ...partnerVerts(edgeData.unions)] : verts;
+  }, [edgeData.blood, edgeData.unions, genView]);
 
   /** The cards shown, where they are drawn (by generation in that view). */
   const visibleNodes = useMemo(

@@ -218,10 +218,14 @@ export type GenLinks = {
 /** The columns a part of the tree fills in each row, where its sims stand, and the lines that run down through rows. */
 type Span = [number, number];
 type Run = { x: number; from: number; to: number };
-/** `grafts`: the places kept for sims whose parents' family stands over them in this part (see layUnit). */
-type Shape = { rows: Map<number, Span[]>; col: Map<string, number>; ghosts: { key: string; col: number }[]; runs: Run[]; grafts: string[] };
+/**
+ * `grafts`: the places kept for sims whose parents' family stands over them
+ * in this part (see layUnit). `cost`: the crossings its lines could not
+ * avoid, to choose between ways of laying it out.
+ */
+type Shape = { rows: Map<number, Span[]>; col: Map<string, number>; ghosts: { key: string; col: number }[]; runs: Run[]; grafts: string[]; cost: number };
 
-const emptyShape = (): Shape => ({ rows: new Map(), col: new Map(), ghosts: [], runs: [], grafts: [] });
+const emptyShape = (): Shape => ({ rows: new Map(), col: new Map(), ghosts: [], runs: [], grafts: [], cost: 0 });
 function fill(s: Shape, row: number, l: number, r: number): void {
   const a = s.rows.get(row);
   if (a) a.push([l, r]);
@@ -235,6 +239,7 @@ function moved(s: Shape, dx: number): Shape {
     ghosts: s.ghosts.map((g) => ({ ...g, col: g.col + dx })),
     runs: s.runs.map((v) => ({ ...v, x: v.x + dx })),
     grafts: [...s.grafts],
+    cost: s.cost,
   };
 }
 function mergeInto(a: Shape, b: Shape): void {
@@ -243,6 +248,7 @@ function mergeInto(a: Shape, b: Shape): void {
   a.ghosts.push(...b.ghosts);
   a.runs.push(...b.runs);
   a.grafts.push(...b.grafts);
+  a.cost += b.cost;
 }
 const rowMin = (s: Shape, r: number) => Math.min(...s.rows.get(r)!.map((x) => x[0]));
 const rowMax = (s: Shape, r: number) => Math.max(...s.rows.get(r)!.map((x) => x[1]));
@@ -779,6 +785,7 @@ function layTrees(
       for (let r = low + 1; r < a.entry.row; r++) fill(out, r, a.c - CW / 2, a.c - CW / 2 + 1);
       out.runs.push({ x: a.c, from: low, to: a.entry.row });
     }
+    out.cost += least;
     laidUnits.set(`${u.anchor}:${flip}`, out);
     return out;
   };
@@ -805,7 +812,12 @@ function layTrees(
   for (const list of sibGroups.values()) {
     list.sort((a, b) => ageRank(a.anchor) - ageRank(b.anchor) || boardOrder(a.anchor, b.anchor));
     let shape: Shape;
-    if (list.length === 1) shape = layUnit(list[0]!);
+    if (list.length === 1) {
+      // A tree either way round (its top couple turned): the one whose lines cross least.
+      const asIs = layUnit(list[0]!);
+      const turned = layUnit(list[0]!, true);
+      shape = turned.cost < asIs.cost ? turned : asIs;
+    }
     else {
       const virtual: Group = { parents: [], low: 0, entries: [] };
       shape = pack(list.map((u) => ({ shape: layUnit(u), entry: { kid: u.anchor, who: u.anchor, row: gen.get(u.anchor)! }, group: virtual }))).frame;
