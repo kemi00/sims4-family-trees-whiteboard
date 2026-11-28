@@ -1,6 +1,11 @@
 {
  "entries": [
   {
+   "sha": "f1e12fc",
+   "date": "2026-11-28",
+   "text": "In the partner finder, close family the game won't let romance or marry now has a small red prohibited mark after the name. Second cousins and anyone else have none. A marked sim can still be picked."
+  },
+  {
    "sha": "0cd59c6",
    "date": "2026-11-28",
    "text": "The partner finder now works for planned babies: they get suggestions from other babies not born yet, infants and toddlers. Relatives found by name say how they are related, like \"first cousin\" or \"second cousin\"."
