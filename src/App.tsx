@@ -17,6 +17,7 @@ import { UpNextPanel } from './components/UpNextPanel.tsx';
 import { DynastiesPanel } from './components/DynastiesPanel.tsx';
 import { ROYALTY_AND_LEGACY } from './lib/packs.ts';
 import { FiltersPanel } from './components/FiltersPanel.tsx';
+import { ViewPanel } from './components/ViewPanel.tsx';
 import { HighlightList, type ListOf } from './components/HighlightList.tsx';
 import { highlightActive } from './lib/highlight.ts';
 import { successionForecast } from './lib/forecast.ts';
@@ -187,6 +188,7 @@ export default function App() {
     story: !!wb.chronicleView,
     log: wb.logOpen,
     filters: wb.filtersOpen || wb.gamesOpen || wb.playOpen || wb.agesOpen,
+    view: wb.viewOpen,
   };
   const barWas = useRef(barOpen);
   const closeBar = useCallback(
@@ -203,6 +205,7 @@ export default function App() {
         wb.setPlayOpen(false);
         wb.setAgesOpen(false);
       }
+      if (keep !== 'view') wb.setViewOpen(false);
     },
     [wb],
   );
@@ -252,7 +255,7 @@ export default function App() {
    */
   // One drawer at a time: the sim editor and a household's plan are drawers too.
   const otherPanelOpen =
-    barOpen.upnext || barOpen.dynasties || barOpen.worlds || barOpen.story || barOpen.log || barOpen.filters || !!wb.editNodeId || !!wb.briefGid;
+    barOpen.upnext || barOpen.dynasties || barOpen.worlds || barOpen.story || barOpen.log || barOpen.filters || barOpen.view || !!wb.editNodeId || !!wb.briefGid;
   const autoList: ListOf | null =
     sheetMode && !listOf && !otherPanelOpen && !wb.staleTab
       ? wb.bloodlineId
@@ -539,6 +542,17 @@ export default function App() {
           onPoster={householdPosterOf}
         />
         {poster && <PosterDialog model={poster} onClose={() => setPoster(null)} />}
+        {barOpen.view && (
+          <ViewPanel
+            wb={wb}
+            onClose={() => wb.setViewOpen(false)}
+            onOrganise={() => {
+              const r = svgRef.current?.getBoundingClientRect();
+              wb.setViewOpen(false);
+              wb.organiseBoard(r?.width ?? 800, r?.height ?? 600);
+            }}
+          />
+        )}
         {barOpen.filters && (
           <FiltersPanel
             wb={wb}

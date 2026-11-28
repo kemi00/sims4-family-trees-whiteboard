@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { familyTreeOf, generationLayout, generations } from './generationView.ts';
+import { familyTreeOf, genRailLines, genRailShown, generationLayout, generations } from './generationView.ts';
 import { genTreeEdges } from './genTreeLines.ts';
 import type { Edge, SimNode } from '../types/whiteboard.ts';
 
@@ -216,4 +216,15 @@ describe('generations', () => {
     assert.ok(data.unions.every((u) => !u.arrows && !u.cross));
     assert.equal(data.unions.length, 1);
   });
+
+  it('names each row for the column on the left, in full and short, and hides it when rows are too close', () => {
+    assert.deepEqual(genRailLines({ gen: 2, label: 'Gen 2' }), { lines: ['Gen 2'], short: 'Gen 2' });
+    assert.deepEqual(genRailLines({ gen: 0, label: 'Before Gen 1' }).lines, ['Before Gen 1']);
+    assert.deepEqual(genRailLines({ gen: -3, label: '4 generations before Gen 1' }), { lines: ['4 generations', 'before Gen 1'], short: '4 before Gen 1' });
+    assert.deepEqual(genRailLines({ gen: 1, label: 'Gen 1, no family on the board' }).lines, ['No family', 'on the board']);
+    const { rows } = generationLayout([sim('A'), sim('B', { age: 'Child' })], [parent('A', 'B')], 'known');
+    assert.ok(rows.every((r) => r.h === 100));
+    assert.ok(genRailShown(0.5) && !genRailShown(0.05));
+  });
 });
+

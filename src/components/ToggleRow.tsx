@@ -15,7 +15,7 @@ export function ToggleRow({
 }: {
   icon: Icon;
   label: string;
-  note: string;
+  note?: string;
   /** More on what it does, as the board's tip. */
   tip?: string;
   on: boolean;
@@ -27,7 +27,7 @@ export function ToggleRow({
       <Glyph aria-hidden="true" />
       <span className="fpanel__text">
         {label}
-        <small>{note}</small>
+        {note && <small>{note}</small>}
       </span>
       <span className="switch" aria-hidden="true" />
     </button>

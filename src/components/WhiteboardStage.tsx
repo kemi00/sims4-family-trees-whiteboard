@@ -128,6 +128,7 @@ import { StepText } from './StepText.tsx';
 import { named } from '../lib/undoNames.ts';
 import { ViewControls } from './ViewControls.tsx';
 import { WorldLayer } from './WorldLayer.tsx';
+import { GEN_ROW_GAP, genRailLines, genRailShown, genRailWidth } from '../lib/generationView.ts';
 
 /** "Gen 2" or "Gen 1 by marriage" for a card's dynasty hover. */
 function generationTitle(g: DynastyGeneration | undefined): string | undefined {
@@ -374,21 +375,34 @@ export function WhiteboardStage({ wb, svgRef, stageRef, tipsReady, onOpenSave, o
   );
 
   /**
-   * By generation, each row's name stays at the screen's left edge while the
-   * board pans (never past the row's end), a little bigger when zoomed out.
-   * Set straight on the elements, like the scene's own transform, so it
-   * follows a pan frame by frame.
+   * By generation, the rows' names stand in a column on the screen's left
+   * edge (the cards pass under it as the board pans): each name at its row's
+   * top, kept in view while any of its row is, in one short line when the
+   * rows are close, and gone when they are too close to read. Set straight
+   * on the elements, like the scene's own transform, so it follows a pan
+   * frame by frame.
    */
-  const genLabelsRef = useRef<SVGGElement>(null);
-  const pinGenLabels = useCallback((vp: { tx: number; ty: number; k: number }) => {
-    const host = genLabelsRef.current;
+  const genRailRef = useRef<SVGGElement>(null);
+  const pinGenRail = useCallback((vp: { tx: number; ty: number; k: number }) => {
+    const host = genRailRef.current;
     if (!host) return;
-    const left = (16 - vp.tx) / vp.k;
-    // About 20px on screen, up to 54px on the board when zoomed far out.
-    const scale = Math.min(1.8, Math.max(0.6, 0.66 / vp.k));
-    host.querySelectorAll<SVGTextElement>('text[data-x2]').forEach((t) => {
-      const x = Math.max(0, Math.min(left, Number(t.dataset.x2) - 900));
-      t.setAttribute('transform', `translate(${x} ${t.dataset.y}) scale(${scale})`);
+    // A row's room on screen: its cards, and the rest of the gap below them (the rule sits in the gap above).
+    const room = (CARD_H + GEN_ROW_GAP / 2) * vp.k;
+    host.dataset.mode = genRailShown(vp.k) ? 'on' : 'none';
+    if (!genRailShown(vp.k)) return;
+    const names = host.querySelectorAll<SVGGElement>('g[data-y]');
+    // Every name in full (with its count) while the tallest fits, else every one in its short line.
+    const full = [...names].every((g) => Number(g.dataset.bh) <= room);
+    names.forEach((g) => {
+      g.dataset.lod = full ? 'full' : 'short';
+      const top = vp.ty + Number(g.dataset.y) * vp.k;
+      const end = vp.ty + (Number(g.dataset.y) + Number(g.dataset.h)) * vp.k;
+      const h = full ? Number(g.dataset.bh) : 16;
+      const y = Math.max(top + 2, Math.min(12, end - h));
+      g.setAttribute('transform', `translate(12 ${Math.round(y)})`);
+    });
+    host.querySelectorAll<SVGLineElement>('line[data-ry]').forEach((l) => {
+      l.setAttribute('transform', `translate(0 ${Math.round(vp.ty + Number(l.dataset.ry) * vp.k)})`);
     });
   }, []);
 
@@ -397,13 +411,13 @@ export function WhiteboardStage({ wb, svgRef, stageRef, tipsReady, onOpenSave, o
       applySceneTransform(sceneRef.current, vp);
       viewportLiveRef.current = vp;
       refreshCull(vp, inCommit);
-      pinGenLabels(vp);
+      pinGenRail(vp);
     },
-    [refreshCull, pinGenLabels],
+    [refreshCull, pinGenRail],
   );
   useLayoutEffect(() => {
-    pinGenLabels(viewportLiveRef.current);
-  }, [wb.genRows, pinGenLabels]);
+    pinGenRail(viewportLiveRef.current);
+  }, [wb.genRows, wb.boardExporting, stageSize, pinGenRail]);
 
   useEffect(() => {
     refreshCull(viewportLiveRef.current, false);
@@ -2052,7 +2066,7 @@ export function WhiteboardStage({ wb, svgRef, stageRef, tipsReady, onOpenSave, o
             />
           )}
           {wb.genRows && (
-            // By generation: a rule between rows and each row's name, pinned to the screen's left edge (pinGenLabels).
+            // By generation: a rule between rows; the rows' names stand in their own column (pinGenRail).
             <g className="genrows" aria-hidden="true" style={{ pointerEvents: 'none' }}>
               {wb.genRows.map((r) =>
                 r.rule === 'none' ? null : (
@@ -2068,21 +2082,13 @@ export function WhiteboardStage({ wb, svgRef, stageRef, tipsReady, onOpenSave, o
                   />
                 ),
               )}
-              <g ref={genLabelsRef}>
-                {wb.genRows.map((r) => (
-                  <text
-                    key={`name${r.y}`}
-                    data-x2={r.x2}
-                    data-y={r.y - 22}
-                    transform={`translate(0 ${r.y - 22})`}
-                    fontSize={30}
-                    fontWeight={800}
-                    fill="#3b4757"
-                  >
+              {/* A picture of the tree has no screen edge: the names stand to the left of the rows. */}
+              {wb.boardExporting &&
+                wb.genRows.map((r) => (
+                  <text key={`name${r.y}`} x={-60} y={r.y + 62} textAnchor="end" fontSize={48} fontWeight={800} fill="#3b4757">
                     {`${r.label} · ${r.count} ${r.count === 1 ? (r.label === 'Pets' ? 'pet' : 'sim') : r.label === 'Pets' ? 'pets' : 'sims'}`}
                   </text>
                 ))}
-              </g>
             </g>
           )}
           <WorldLayer
@@ -2310,6 +2316,48 @@ export function WhiteboardStage({ wb, svgRef, stageRef, tipsReady, onOpenSave, o
             }}
           />
         </g>
+        {wb.genRows && !wb.boardExporting && (
+          // By generation: the rows' names in a column of their own on the screen's left edge (pinGenRail).
+          <g className="genrail" ref={genRailRef} aria-hidden="true">
+            <rect className="genrail__bg" x={0} y={0} width={genRailWidth(stageSize.w)} height="100%" />
+            <line className="genrail__edge" x1={genRailWidth(stageSize.w) - 0.5} x2={genRailWidth(stageSize.w) - 0.5} y1={0} y2="100%" />
+            {wb.genRows.map((r) =>
+              r.rule === 'none' ? null : (
+                <line
+                  key={`rule${r.y}`}
+                  className={r.rule === 'solid' ? 'genrail__rule genrail__rule--solid' : 'genrail__rule'}
+                  data-ry={r.y - (r.rule === 'solid' ? 110 : 75)}
+                  x1={0}
+                  x2={genRailWidth(stageSize.w) - 1}
+                  y1={0}
+                  y2={0}
+                />
+              ),
+            )}
+            {wb.genRows.map((r) => {
+              const { lines, short } = genRailLines(r);
+              const pets = r.label === 'Pets';
+              const count = `${r.count} ${r.count === 1 ? (pets ? 'pet' : 'sim') : pets ? 'pets' : 'sims'}`;
+              return (
+                <g key={`rail${r.y}`} data-y={r.y} data-h={r.h} data-bh={lines.length * 18 + 18}>
+                  <text className="genrail__title">
+                    {lines.map((l, i) => (
+                      <tspan key={l} x={0} y={14 + i * 18}>
+                        {l}
+                      </tspan>
+                    ))}
+                  </text>
+                  <text className="genrail__count" x={0} y={lines.length * 18 + 13}>
+                    {count}
+                  </text>
+                  <text className="genrail__short" x={0} y={12}>
+                    {short}
+                  </text>
+                </g>
+              );
+            })}
+          </g>
+        )}
       </svg>
       {wb.status && (
         <div id="status" role="status" aria-live="polite" style={{ display: 'block' }}>

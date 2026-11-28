@@ -14,7 +14,7 @@ import { logError } from '../lib/errorLog.ts';
 import { chronicleEntry, mergeChronicles, withEntry, type ChronicleEntry } from '../lib/chronicle.ts';
 import { cardYearsText, deathWindows, simYears, unionDays, yearLabel } from '../lib/calendar.ts';
 import { boardMarkers } from '../lib/markers.ts';
-import { familyTreeOf, generationLayout, type GenMode } from '../lib/generationView.ts';
+import { familyTreeOf, generationLayout, genRailShown, genRailWidth, type GenMode } from '../lib/generationView.ts';
 import { genTreeEdges } from '../lib/genTreeLines.ts';
 import { cardPhoto, deletePhoto, loadPhotos, photoFromFile, photosForFile, photosFromFile, savePhoto } from '../lib/photos.ts';
 import type { WeekScope } from '../lib/weekTodo.ts';
@@ -642,6 +642,8 @@ export function useWhiteboard() {
   const [gamesOpen, setGamesOpen] = useState(false);
   const [agesOpen, setAgesOpen] = useState(false);
   const [playOpen, setPlayOpen] = useState(false);
+  /** The View panel: how the board is arranged and what it shows. */
+  const [viewOpen, setViewOpen] = useState(false);
   const [connectMenu, setConnectMenu] = useState<ConnectMenuState | null>(null);
   /**
    * The partner menu, opened from a ♥ on a card's side: the sim, the side
@@ -915,16 +917,19 @@ export function useWhiteboard() {
     return n ? named(cardName(n)) : 'a sim';
   }, [byid]);
 
+  /** By generation, the rows' names take a column on the left: the view centres what it frames right of it. */
+  const railFor = useCallback((svgWidth: number) => (genView ? genRailWidth(svgWidth) : 0), [genView]);
   const frameSim = useCallback(
     (n: SimNode, svgWidth: number, svgHeight: number) => {
       const k = FOCUS_SIM_K;
+      const rail = railFor(svgWidth);
       setViewport({
         k,
-        tx: svgWidth / 2 - (n.x + n.w / 2) * k,
+        tx: rail + (svgWidth - rail) / 2 - (n.x + n.w / 2) * k,
         ty: svgHeight / 2 - (n.y + n.h / 2) * k,
       });
     },
-    [],
+    [railFor],
   );
 
   /**
@@ -3507,13 +3512,16 @@ export function useWhiteboard() {
     const [x0, y0, x1, y1] = bbox(viewNodes, nodeVis);
     const w = x1 - x0;
     const h = y1 - y0;
-    const k = Math.min(svgWidth / (w + 120), svgHeight / (h + 120), 1.1);
+    // Room for the rows' names only at a zoom where they show.
+    const kAt = (rail: number) => Math.min((svgWidth - rail) / (w + 120), svgHeight / (h + 120), 1.1);
+    const rail = genRailShown(kAt(railFor(svgWidth))) ? railFor(svgWidth) : 0;
+    const k = kAt(rail);
     setViewport({
       k,
-      tx: (svgWidth - w * k) / 2 - x0 * k,
+      tx: rail + (svgWidth - rail - w * k) / 2 - x0 * k,
       ty: (svgHeight - h * k) / 2 - y0 * k,
     });
-  }, [viewNodes, nodeVis]);
+  }, [viewNodes, nodeVis, railFor]);
 
   /**
    * Fit once a board just set is laid out. A fit queued with setTimeout ran
@@ -3668,7 +3676,7 @@ export function useWhiteboard() {
       // wide screen, the key down the right and the minimap at the bottom.
       const wide = svgWidth > 700;
       // A banner can run to three lines on a narrow window.
-      const pad = { l: 40, r: wide ? 210 : 24, t: 190, b: wide ? 90 : 120 };
+      const pad = { l: 40 + railFor(svgWidth), r: wide ? 210 : 24, t: 190, b: wide ? 90 : 120 };
       const w = Math.max(1, svgWidth - pad.l - pad.r);
       const h = Math.max(1, svgHeight - pad.t - pad.b);
       const k = Math.max(ZOOM_MIN, Math.min(FOCUS_SIM_K, w / (x1 - x0), h / (y1 - y0)));
@@ -3678,7 +3686,7 @@ export function useWhiteboard() {
         ty: pad.t + h / 2 - ((y0 + y1) / 2) * k,
       });
     },
-    [viewById],
+    [viewById, railFor],
   );
   // Frame sims a cancel moved, once their cards are in their new places.
   useEffect(() => {
@@ -4986,6 +4994,8 @@ export function useWhiteboard() {
     planTally,
     filtersOpen,
     setFiltersOpen,
+    viewOpen,
+    setViewOpen,
     gamesOpen,
     setGamesOpen,
     agesOpen,

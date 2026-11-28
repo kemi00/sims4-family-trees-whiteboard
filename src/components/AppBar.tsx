@@ -36,7 +36,6 @@ import { OverflowMenu } from './OverflowMenu.tsx';
 import { dynastyIndex } from '../lib/dynastyMenu.ts';
 import { SavePopupBody, type SaveView } from './SaveStatus.tsx';
 import { ToolButton } from './ToolButton.tsx';
-import { ViewMenu } from './ViewMenu.tsx';
 
 /** The family-links views, in the menu's order: most shown to least. */
 /** What the board draws, in words: the View button's name and its More entry on a phone. */
@@ -59,12 +58,6 @@ function layersNote(wb: WhiteboardApi): string {
           : 'no boxes';
   return wb.genView ? `${links} · by generation` : `${links} · ${boxes}`;
 }
-
-/**
- * Where a popover was opened from: its own button in the bar, or, on a
- * phone, the More menu that the button is folded into.
- */
-type OpenedFrom = 'bar' | 'more' | 'tabs';
 
 /** Close a popover on a press outside `ref` (or `popRef`, if set) or on Escape. */
 function useDismiss(
@@ -123,15 +116,6 @@ export function AppBar({
   const compact = useCompactChrome();
   /** The More menu's wrapper: what popovers opened from it hang off. */
   const moreRef = useRef<HTMLDivElement>(null);
-  const [linksFrom, setLinksFrom] = useState<OpenedFrom | null>(null);
-  const linksOpen = linksFrom !== null;
-  const linksRef = useRef<HTMLDivElement>(null);
-  const { popRef: linksPopRef, style: linksPopStyle } = useDropdownPosition(
-    linksOpen,
-    linksFrom === 'more' ? moreRef : linksRef,
-  );
-  const closeLinks = useCallback(() => setLinksFrom(null), []);
-  useDismiss(linksOpen, linksRef, closeLinks, linksPopRef);
   /**
    * A phone's status bar has no room for the save, so More lists it and its
    * details hang off the More button; wider screens show it in the status bar.
@@ -181,7 +165,6 @@ export function AppBar({
   // The bar's group opens one panel at a time, in one place: App swaps out
   // whichever was open, so each button only toggles its own.
   const toggleFilters = () => {
-    closeLinks();
     closeSave();
     if (filtersPanelOpen) {
       wb.setFiltersOpen(false);
@@ -194,7 +177,6 @@ export function AppBar({
     wb.setFiltersOpen(true);
   };
   const toggleHighlight = () => {
-    closeLinks();
     closeSave();
     if (wb.agesOpen) {
       wb.setAgesOpen(false);
@@ -232,23 +214,22 @@ export function AppBar({
     if (next) trackAction('/action/dynasties');
     wb.setDynastiesOpen(next);
   };
-  const organise = () => {
-    const { w, h } = svgSize();
-    wb.organiseBoard(w, h);
-  };
-  const toggleLinks = (from: OpenedFrom) => {
+  /** View: a panel like Highlight and Filters, in the same place; App closes whichever was open. */
+  const toggleView = () => {
     closeSave();
-    // One popup at a time: View opening from the bar closes the panels (from More, More did).
-    if (!linksFrom && from === 'bar') onCloseOthers?.();
-    setLinksFrom((f) => (f ? null : from));
+    if (wb.viewOpen) {
+      wb.setViewOpen(false);
+      return;
+    }
+    trackAction('/action/view');
+    wb.setViewOpen(true);
   };
-  // A panel or the editor opening closes View and Your save: popups never overlap.
-  const panelOpen = !!(wb.upNextOpen || wb.dynastiesOpen || wb.chronicleView || wb.logOpen || wb.filtersOpen || wb.worldStatsOpen || wb.editNodeId || wb.briefGid);
+  // A panel or the editor opening closes Your save: popups never overlap.
+  const panelOpen = !!(wb.upNextOpen || wb.dynastiesOpen || wb.chronicleView || wb.logOpen || wb.filtersOpen || wb.viewOpen || wb.worldStatsOpen || wb.editNodeId || wb.briefGid);
   useEffect(() => {
     if (!panelOpen) return;
-    closeLinks();
     closeSave();
-  }, [panelOpen, closeLinks, closeSave]);
+  }, [panelOpen, closeSave]);
 
   // Share: the whole tree, a household's or a dynasty's poster, the Gazette.
   const [shareOpen, setShareOpen] = useState(false);
@@ -271,7 +252,6 @@ export function AppBar({
   /** Every popup alone: opening one closes the panels and the bar's other menus. */
   const openAlone = () => {
     onCloseOthers?.();
-    closeLinks();
     closeSave();
     closeShare();
     closeShow();
@@ -390,19 +370,6 @@ export function AppBar({
     </div>
   );
 
-  const linksMenu = (
-    <ViewMenu
-      ref={linksPopRef}
-      wb={wb}
-      fromTabs={linksFrom === 'tabs'}
-      style={linksPopStyle}
-      onOrganise={() => {
-        closeLinks();
-        organise();
-      }}
-    />
-  );
-
   /** The phone's tabs: Show (Highlight, Filters, View), Play, Dynasties, Story, Share. */
   const tab = (id: string, Glyph: Icon, label: string, on: boolean, onClick: () => void, count = 0) => (
     <button key={id} type="button" className="tabbar__tab" aria-pressed={on} onClick={onClick}>
@@ -421,7 +388,7 @@ export function AppBar({
       {[
         { id: 'hl', icon: Highlighter, label: 'Highlight', note: counts.lit ? `${counts.lit} on` : 'A family, a bloodline, life stages, singles', run: toggleHighlight },
         { id: 'fl', icon: Funnel, label: 'Filters', note: counts.hiding ? `${counts.hiding} on` : 'Hide secrets or deceased, games, play', run: toggleFilters },
-        { id: 'vw', icon: Eye, label: 'View', note: layersNote(wb), run: () => toggleLinks('tabs') },
+        { id: 'vw', icon: Eye, label: 'View', note: layersNote(wb), run: toggleView },
       ].map(({ id, icon: Glyph, label, note, run }) => (
         <button
           key={id}
@@ -430,7 +397,7 @@ export function AppBar({
           className="pop__noted"
           onClick={() => {
             closeShow();
-            if (id !== 'vw') onCloseOthers?.();
+            onCloseOthers?.();
             run();
           }}
         >
@@ -448,7 +415,7 @@ export function AppBar({
     <>
     {compact && (
       <nav className="tabbar" ref={tabsRef} aria-label="Your game">
-        {tab('show', Highlighter, 'Show', showOpen || filtersOpenAny || linksFrom === 'tabs', () => {
+        {tab('show', Highlighter, 'Show', showOpen || filtersOpenAny || wb.viewOpen, () => {
           if (showOpen) return closeShow();
           openAlone();
           setShowOpen(true);
@@ -469,7 +436,6 @@ export function AppBar({
         {tab('share', ShareNetwork, 'Share', shareOpen, toggleShare)}
         {showOpen && showMenu}
         {shareOpen && shareMenu}
-        {linksFrom === 'tabs' && linksMenu}
       </nav>
     )}
     <header className="appbar">
@@ -560,20 +526,16 @@ export function AppBar({
           >
             Filters
           </ToolButton>
-          <div className="overflow" ref={linksRef}>
-            <ToolButton
-              icon={Eye}
-              label={`View: ${layersNote(wb)}`}
-              menu
-              pressed={wb.linksView !== 'all' || !wb.show.groups || !wb.show.worlds}
-              expanded={linksFrom === 'bar'}
-              className="tool--secondary tool--find"
-              onClick={() => toggleLinks('bar')}
-            >
-              View
-            </ToolButton>
-            {linksFrom === 'bar' && linksMenu}
-          </div>
+          <ToolButton
+            icon={Eye}
+            label={`View: ${layersNote(wb)}`}
+            pressed={wb.viewOpen}
+            expanded={wb.viewOpen}
+            className="tool--secondary tool--find"
+            onClick={toggleView}
+          >
+            View
+          </ToolButton>
         </>
       )}
 
@@ -687,7 +649,6 @@ export function AppBar({
           });
         }}
       />
-      {linksFrom === 'more' && linksMenu}
       {compact && saveOpen && wb.saveGame && (
         <div
           ref={savePopRef}

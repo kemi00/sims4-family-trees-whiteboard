@@ -13,7 +13,29 @@ export type GenMode = 'known' | 'living';
  * words, where it sits, how many sims it holds, where it ends, and the rule
  * over it (dashed between generations, solid over the grids after them).
  */
-export type GenRow = { gen: number; label: string; y: number; count: number; x2: number; rule: 'none' | 'dash' | 'solid' };
+export type GenRow = { gen: number; label: string; y: number; h: number; count: number; x2: number; rule: 'none' | 'dash' | 'solid' };
+
+/**
+ * The column the rows' names stand in by generation, on the screen's left
+ * edge: the cards start after it and pass under it as the board pans.
+ */
+export function genRailWidth(stageWidth: number): number {
+  return stageWidth < 640 ? 104 : 132;
+}
+
+/** Whether the column shows at zoom `k`: the rows have room for a line of words (else it hides, the cards too small to name). */
+export function genRailShown(k: number): boolean {
+  return (CARD_H + GEN_ROW_GAP / 2) * k >= 18;
+}
+
+/** A row's name in the column, line by line, and in one short line for when the rows are close. */
+export function genRailLines(row: Pick<GenRow, 'gen' | 'label'>): { lines: string[]; short: string } {
+  if (row.label === 'Pets') return { lines: ['Pets'], short: 'Pets' };
+  if (row.label.startsWith('Gen 1, no family')) return { lines: ['No family', 'on the board'], short: 'No family' };
+  if (row.gen >= 1) return { lines: [`Gen ${row.gen}`], short: `Gen ${row.gen}` };
+  if (row.gen === 0) return { lines: ['Before Gen 1'], short: 'Before Gen 1' };
+  return { lines: [`${1 - row.gen} generations`, 'before Gen 1'], short: `${1 - row.gen} before Gen 1` };
+}
 
 /** Each sim's parents on the board: birth, adoptive, declared and secret parents alike. */
 function parentsMap(edges: readonly Edge[]): Map<string, string[]> {
@@ -793,7 +815,7 @@ export function generationLayout(
     placed.push({ ...byId.get(id)!, x: Math.round(c * STEP_X), y: yOf.get(g)!, ox: 0, oy: 0 });
   }
   const right = Math.round(cursor * STEP_X) + 80;
-  bands.forEach((g, i) => rows.push({ gen: g, label: genLabel(g), y: yOf.get(g)!, count: count.get(g) ?? 0, x2: right, rule: i ? 'dash' : 'none' }));
+  bands.forEach((g, i) => rows.push({ gen: g, label: genLabel(g), y: yOf.get(g)!, h: CARD_H, count: count.get(g) ?? 0, x2: right, rule: i ? 'dash' : 'none' }));
   let top = bands.length * stepY;
 
   // A chip for each child who stands elsewhere, in the place they would take under these parents.
@@ -819,7 +841,7 @@ export function generationLayout(
       .sort((a, b) => a.x - b.x || a.y - b.y)
       .forEach((n, i) => placed.push({ ...n, x: (i % GRID_PER_LINE) * STEP_X, y: top + Math.floor(i / GRID_PER_LINE) * lineH, ox: 0, oy: 0 }));
     const lines = Math.ceil(list.length / GRID_PER_LINE);
-    rows.push({ gen: g, label, y: top, count: list.length, x2: Math.min(list.length, GRID_PER_LINE) * STEP_X - COL_GAP + 80, rule: rows.length ? 'solid' : 'none' });
+    rows.push({ gen: g, label, y: top, h: lines * lineH - GRID_ROW_GAP, count: list.length, x2: Math.min(list.length, GRID_PER_LINE) * STEP_X - COL_GAP + 80, rule: rows.length ? 'solid' : 'none' });
     top += lines * lineH - GRID_ROW_GAP + GEN_ROW_GAP;
   };
   // With no parents, children or partners on the board, they are Gen 1 in both counts.
