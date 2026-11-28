@@ -265,19 +265,39 @@ describe('generations', () => {
 
   it('hangs both children from their parents’ badge when two families marry across both ways', () => {
     // The Romeos’ son marries a Le Chien daughter (their kids are Romeos), and their daughter a Le Chien son (Le Chiens).
+    // Yuki has an older sister, Candy, whose husband Gunther has his mother Mila on the board.
     const fam = [
-      sim('Siobhan', { sur: 'Romeo' }),
-      sim('Sergio', { sur: 'Romeo' }),
-      sim('Yuki', { sur: 'LeChien' }),
+      sim('Gran', { sur: 'Behr', age: 'Elder', state: 'Deceased' }),
+      sim('Candy', { sur: 'Behr' }),
+      sim('Gunther', { sur: 'Munch', age: 'Young Adult' }),
+      sim('Mila', { sur: 'Munch', age: 'Elder' }),
+      sim('Wolfgang', { sur: 'Munch', age: 'Teen' }),
+      sim('Lucas', { sur: 'Munch', age: 'Child' }),
+      ...['B1', 'B2'].map((id) => sim(id, { sur: 'Behr', age: 'Child' })),
+      sim('Yuki', { sur: 'Behr', age: 'Young Adult' }),
       sim('Joaquin', { sur: 'LeChien' }),
+      sim('Dominic', { sur: 'Fyres', age: 'Elder' }),
+      sim('Moira', { sur: 'Fyres', age: 'Elder' }),
+      sim('Siobhan', { sur: 'Fyres' }),
+      sim('Sergio', { sur: 'Romeo' }),
       ...['R1', 'R2'].map((id) => sim(id, { sur: 'Romeo', age: 'Young Adult' })),
       ...['L1', 'L2'].map((id) => sim(id, { sur: 'LeChien', age: 'Young Adult' })),
       ...['R3', 'R4'].map((id) => sim(id, { sur: 'Romeo', age: 'Child' })),
       ...['L3', 'L4'].map((id) => sim(id, { sur: 'LeChien', age: 'Child' })),
     ];
     const e = [
-      wed('Siobhan', 'Sergio'),
+      parent('Mila', 'Gunther'),
+      parent('Mila', 'Wolfgang'),
+      parent('Mila', 'Lucas'),
+      parent('Gran', 'Candy'),
+      parent('Gran', 'Yuki'),
+      wed('Candy', 'Gunther'),
+      ...['B1', 'B2'].flatMap((k) => [parent('Candy', k), parent('Gunther', k)]),
       wed('Yuki', 'Joaquin'),
+      wed('Dominic', 'Moira'),
+      parent('Dominic', 'Siobhan'),
+      parent('Moira', 'Siobhan'),
+      wed('Siobhan', 'Sergio'),
       ...['R1', 'R2'].flatMap((k) => [parent('Siobhan', k), parent('Sergio', k)]),
       ...['L1', 'L2'].flatMap((k) => [parent('Yuki', k), parent('Joaquin', k)]),
       wed('R1', 'L2'),
@@ -286,7 +306,13 @@ describe('generations', () => {
       ...['L3', 'L4'].flatMap((k) => [parent('L1', k), parent('R2', k)]),
     ];
     for (const mode of ['living', 'known'] as const) {
-      const { links } = generationLayout(fam, e, mode);
+      const { links, nodes } = generationLayout(fam, e, mode);
+      const at = Object.fromEntries(nodes.map((n) => [n.id, n.x]));
+      // Each couple stands under the parents whose name their children carry: the Behrs standing over
+      // the Le Chien daughter turn Yuki toward her, Candy’s family outward, never between the Romeos’
+      // son and his parents.
+      assert.ok(Math.abs(at.R1! - (at.Siobhan! + at.Sergio!) / 2) <= 1.5 * 240, `${mode}: R1 under Siobhan and Sergio`);
+      assert.ok(Math.abs(at.L1! - (at.Yuki! + at.Joaquin!) / 2) <= 1.5 * 240, `${mode}: L1 under Yuki and Joaquin`);
       assert.deepEqual(links.families.find((f) => f.parents.includes('Siobhan'))!.kids.sort(), ['R1', 'R2'], mode);
       assert.deepEqual(links.families.find((f) => f.parents.includes('Yuki'))!.kids.sort(), ['L1', 'L2'], mode);
       // Every parent line is the tree’s own: none routed again from each parent’s card.

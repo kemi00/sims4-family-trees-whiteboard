@@ -540,9 +540,6 @@ function layTrees(
     const partner = attach.get(e.who);
     return partner && memberOf.get(e.who)!.off < memberOf.get(partner)!.off ? 1 : -1;
   };
-  for (const list of groupsOf.values()) {
-    for (const g of list) g.entries.sort((a, b) => awaySide(a) - awaySide(b) || ageRank(a.who) - ageRank(b.who) || boardOrder(a.who, b.who));
-  }
 
   // The tree each unit is part of: its top unit, up through the parents each anchor stands under.
   const rootOf = (u: Unit): Unit => {
@@ -570,6 +567,24 @@ function layTrees(
       embedOf.set(key, theirs);
       into.set(host, [...(into.get(host) ?? []), theirs]);
     }
+  }
+  // A family standing over a sim who married in turns toward their partner at every level, not only
+  // at the sim's own place: each branch on the way down to them stands on the partner's side, the
+  // other branches (an aunt's family, say) outward. Else those would stand between the couple and
+  // the partner's parents and pull the couple away from them.
+  const pathSide = new Map<string, number>();
+  for (const [key, tree] of embedOf) {
+    const g = ghosts.get(key)!;
+    const dir = awaySide({ ghost: key, who: g.target, row: g.row });
+    let a = unitOf.get(g.parents[0]!)!.anchor;
+    for (let n = 0; homeOf.has(a) && unitOf.get(a) !== tree && n < 10000; n++) {
+      if (!pathSide.has(a)) pathSide.set(a, dir);
+      a = unitOf.get(homeOf.get(a)![0]!)!.anchor;
+    }
+  }
+  const sideOf = (e: Entry) => awaySide(e) || (e.kid ? (pathSide.get(e.kid) ?? 0) : 0);
+  for (const list of groupsOf.values()) {
+    for (const g of list) g.entries.sort((a, b) => sideOf(a) - sideOf(b) || ageRank(a.who) - ageRank(b.who) || boardOrder(a.who, b.who));
   }
 
   // Laying a unit and everyone below it.
@@ -707,12 +722,17 @@ function layTrees(
         return out;
       });
       // One at each end, their rising lines outward: as many as can be, turning as few round as can be, the right end first.
+      // The branch down to a sim who married in stands on their partner's side (pathSide), even if it turns round.
       type Way = (typeof ways)[number];
+      const toward = (w: Way | null, end: number) => {
+        const want = w?.k.entry.kid ? (pathSide.get(w.k.entry.kid) ?? 0) : 0;
+        return want === end ? 20 : want === -end ? -20 : 0;
+      };
       let pick: [Way | null, Way | null] = [null, null];
-      let best = 0;
+      let best = -Infinity;
       for (const r of [null, ...ways.filter((w) => w.side === 1)]) {
         for (const l of [null, ...ways.filter((w) => w.side === -1 && w.k !== r?.k)]) {
-          const score = ((r ? 1 : 0) + (l ? 1 : 0)) * 100 - ((r?.turned ? 1 : 0) + (l?.turned ? 1 : 0)) * 10 + (r ? 1 : 0);
+          const score = ((r ? 1 : 0) + (l ? 1 : 0)) * 100 - ((r?.turned ? 1 : 0) + (l?.turned ? 1 : 0)) * 10 + (r ? 1 : 0) + toward(r, 1) + toward(l, -1);
           if (score > best) {
             best = score;
             pick = [r, l];
