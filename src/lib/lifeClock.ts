@@ -367,7 +367,7 @@ export function playedAgingText(v: SaveGameInfo['playedAging']): string {
   if (v === 'Yes') return 'Yes';
   if (v === 'No') return 'No';
   if (v === 'Active') return 'Only the active household';
-  return 'Unknown';
+  return 'Not in this save';
 }
 
 /** Does every household age under these options? */
@@ -408,15 +408,23 @@ export function seasonAt(
 
 /**
  * "Short · Spring, day 2 of 7" for the save chip; "Short · Day 2" without
- * Seasons, where the calendar is days alone.
+ * Seasons, where the calendar is days alone. A save that keeps no game
+ * options yet (a new game) has no lifespan to name: just its day.
  */
 export function saveChipText(game: SaveGameInfo): string {
-  const life = game.lifespan ?? 'Lifespan unknown';
   const s = seasonNow(game);
-  if (s) return `${life} · ${s.season}, day ${s.day} of ${s.of}`;
-  if (game.calendar === 'days') return `${life} · ${dayText(dayOf(game.clock))}`;
-  // Read before the board knew the calendar: what it knew then.
-  return game.seasonDays ? `${life} · ${game.seasonDays}-day seasons` : `${life} lifespan`;
+  const when = s
+    ? `${s.season}, day ${s.day} of ${s.of}`
+    : game.calendar === 'days' || !game.seasonDays
+      ? dayText(dayOf(game.clock))
+      : // Read before the board knew the calendar: what it knew then.
+        `${game.seasonDays}-day seasons`;
+  return game.lifespan ? `${game.lifespan} · ${when}` : when;
+}
+
+/** Whether the save keeps the game's options: a new game writes them only once one is changed in Game Options. */
+export function hasGameOptions(game: Pick<SaveGameInfo, 'lifespan' | 'seasonDays' | 'playedAging' | 'unplayedAging'>): boolean {
+  return !!game.lifespan || !!game.seasonDays || game.playedAging !== undefined || game.unplayedAging !== undefined;
 }
 
 /** Who ages under these options, in a phrase: "only the active household ages". */

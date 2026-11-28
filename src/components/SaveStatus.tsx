@@ -8,6 +8,7 @@ import {
   dayOf,
   dayText,
   playedAgingText,
+  hasGameOptions,
   saveChipText,
   seasonNow,
   yearOf,
@@ -71,12 +72,12 @@ export function SaveDetails({
   const day = dayOf(game.clock);
   const rows: [string, string][] = [
     ['Game time', `${clockText(game.clock)}${game.seasonDays ? ` · ${yearText(yearOf(day, game.seasonDays))}` : ''}`],
-    ['Sim Lifespan', game.lifespan ?? 'Unknown'],
+    ['Sim Lifespan', game.lifespan ?? 'Not in this save'],
     ...seasonRows(game),
     ['Auto Age (Played)', playedAgingText(game.playedAging)],
     [
       'Auto Age (Unplayed)',
-      game.unplayedAging === undefined ? 'Unknown' : game.unplayedAging ? 'On' : 'Off',
+      game.unplayedAging === undefined ? 'Not in this save' : game.unplayedAging ? 'On' : 'Off',
     ],
   ];
   // Where the player was when the game saved: maybe not who they play next.
@@ -105,6 +106,12 @@ export function SaveDetails({
           </div>
         ))}
       </dl>
+      {!hasGameOptions(game) && (
+        <p className="savechip__note">
+          This save doesn’t keep its game options yet: a new game writes them only once you change one in Game Options.
+          Until then the board counts a Normal lifespan.
+        </p>
+      )}
       <p className="savechip__note">
         {who ? `In this save ${who}. ` : ''}Ages in the sim editor come from{' '}
         {game.fileName ?? 'this save'}

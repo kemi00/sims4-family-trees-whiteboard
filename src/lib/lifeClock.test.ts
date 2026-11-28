@@ -169,6 +169,10 @@ describe('the save chip’s calendar', () => {
     assert.equal(saveChipText({ ...game, calendar: 'days' }), 'Short · Day 2');
     // Read before the board knew the calendar.
     assert.equal(saveChipText(game), 'Short · 7-day seasons');
+    // A new game keeps no options yet: its day alone, never "Lifespan unknown lifespan".
+    const fresh: SaveGameInfo = { importedAt: 'now', clock: 721_399 };
+    assert.equal(saveChipText(fresh), 'Day 1');
+    assert.equal(saveChipText({ ...fresh, season: 'Spring', seasonSince: 0 }), 'Day 1');
   });
 });
 
