@@ -1,6 +1,11 @@
 {
  "entries": [
   {
+   "sha": "206e2bd",
+   "date": "2026-11-29",
+   "text": "By generation, Gen 1 is now the oldest sims who lived in your game, living or passed away (\"Oldest sims\"); names only in the family tree sit above. \"Oldest known\" is now called \"Oldest in the tree\"."
+  },
+  {
    "sha": "05a02db",
    "date": "2026-11-29",
    "text": "Sims' cards now show their text from 25% zoom, by household and by generation."
