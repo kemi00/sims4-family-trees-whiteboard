@@ -1,6 +1,11 @@
 {
  "entries": [
   {
+   "sha": "05a02db",
+   "date": "2026-11-29",
+   "text": "Sims' cards now show their text from 25% zoom, by household and by generation."
+  },
+  {
    "sha": "aa077f6",
    "date": "2026-11-28",
    "text": "By generation, adding a sim keeps the view on the sims you were looking at, and glides to the new one only as far as it takes, instead of jumping across the board."
