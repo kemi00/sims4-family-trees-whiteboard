@@ -73,6 +73,7 @@ import { BloodlineBanner } from './BloodlineBanner.tsx';
 import { bloodlineOf, generationCounts } from '../lib/bloodline.ts';
 import { DynastyBanner } from './DynastyBanner.tsx';
 import { FamilyBanner } from './FamilyBanner.tsx';
+import { GenFamilyBanner } from './GenFamilyBanner.tsx';
 import { HighlightBanner } from './HighlightBanner.tsx';
 import type { ListOf } from './HighlightList.tsx';
 import { SaveStatus } from './SaveStatus.tsx';
@@ -372,14 +373,37 @@ export function WhiteboardStage({ wb, svgRef, stageRef, tipsReady, onOpenSave, o
     [],
   );
 
+  /**
+   * By generation, each row's name stays at the screen's left edge while the
+   * board pans (never past the row's end), a little bigger when zoomed out.
+   * Set straight on the elements, like the scene's own transform, so it
+   * follows a pan frame by frame.
+   */
+  const genLabelsRef = useRef<SVGGElement>(null);
+  const pinGenLabels = useCallback((vp: { tx: number; ty: number; k: number }) => {
+    const host = genLabelsRef.current;
+    if (!host) return;
+    const left = (16 - vp.tx) / vp.k;
+    // About 20px on screen, up to 54px on the board when zoomed far out.
+    const scale = Math.min(1.8, Math.max(0.6, 0.66 / vp.k));
+    host.querySelectorAll<SVGTextElement>('text[data-x2]').forEach((t) => {
+      const x = Math.max(0, Math.min(left, Number(t.dataset.x2) - 900));
+      t.setAttribute('transform', `translate(${x} ${t.dataset.y}) scale(${scale})`);
+    });
+  }, []);
+
   const applyVp = useCallback(
     (vp: { tx: number; ty: number; k: number }, inCommit = false) => {
       applySceneTransform(sceneRef.current, vp);
       viewportLiveRef.current = vp;
       refreshCull(vp, inCommit);
+      pinGenLabels(vp);
     },
-    [refreshCull],
+    [refreshCull, pinGenLabels],
   );
+  useLayoutEffect(() => {
+    pinGenLabels(viewportLiveRef.current);
+  }, [wb.genRows, pinGenLabels]);
 
   useEffect(() => {
     refreshCull(viewportLiveRef.current, false);
@@ -2026,28 +2050,37 @@ export function WhiteboardStage({ wb, svgRef, stageRef, tipsReady, onOpenSave, o
             />
           )}
           {wb.genRows && (
-            // By generation: each row's name over it, a faint rule between rows.
+            // By generation: a rule between rows and each row's name, pinned to the screen's left edge (pinGenLabels).
             <g className="genrows" aria-hidden="true" style={{ pointerEvents: 'none' }}>
-              {(() => {
-                return wb.genRows.map((r) => (
-                  <g key={r.label + r.y}>
-                    {r.rule !== 'none' && (
-                      <line
-                        x1={-80}
-                        x2={r.x2}
-                        y1={r.y - (r.rule === 'solid' ? 110 : 75)}
-                        y2={r.y - (r.rule === 'solid' ? 110 : 75)}
-                        stroke={r.rule === 'solid' ? '#9aa7b6' : '#c9d1db'}
-                        strokeWidth={r.rule === 'solid' ? 4 : 2}
-                        strokeDasharray={r.rule === 'solid' ? undefined : '10 8'}
-                      />
-                    )}
-                    <text x={0} y={r.y - 22} fontSize={30} fontWeight={800} fill="#3b4757">
-                      {`${r.label} · ${r.count} ${r.count === 1 ? (r.label === 'Pets' ? 'pet' : 'sim') : r.label === 'Pets' ? 'pets' : 'sims'}`}
-                    </text>
-                  </g>
-                ));
-              })()}
+              {wb.genRows.map((r) =>
+                r.rule === 'none' ? null : (
+                  <line
+                    key={`rule${r.y}`}
+                    x1={-80}
+                    x2={r.x2}
+                    y1={r.y - (r.rule === 'solid' ? 110 : 75)}
+                    y2={r.y - (r.rule === 'solid' ? 110 : 75)}
+                    stroke={r.rule === 'solid' ? '#9aa7b6' : '#c9d1db'}
+                    strokeWidth={r.rule === 'solid' ? 4 : 2}
+                    strokeDasharray={r.rule === 'solid' ? undefined : '10 8'}
+                  />
+                ),
+              )}
+              <g ref={genLabelsRef}>
+                {wb.genRows.map((r) => (
+                  <text
+                    key={`name${r.y}`}
+                    data-x2={r.x2}
+                    data-y={r.y - 22}
+                    transform={`translate(0 ${r.y - 22})`}
+                    fontSize={30}
+                    fontWeight={800}
+                    fill="#3b4757"
+                  >
+                    {`${r.label} · ${r.count} ${r.count === 1 ? (r.label === 'Pets' ? 'pet' : 'sim') : r.label === 'Pets' ? 'pets' : 'sims'}`}
+                  </text>
+                ))}
+              </g>
             </g>
           )}
           <WorldLayer
@@ -2380,6 +2413,22 @@ export function WhiteboardStage({ wb, svgRef, stageRef, tipsReady, onOpenSave, o
             wb.frameSims(wb.dynastyFocusIds ?? [], r?.width ?? 800, r?.height ?? 600);
           }}
           onDone={() => wb.setDynastyFocus(null)}
+        />
+      )}
+      {!wb.staleTab && wb.genFamily && (
+        <GenFamilyBanner
+          id={wb.genFamily.id}
+          ids={wb.genFamily.ids}
+          byid={wb.byid}
+          generations={(wb.genRows ?? []).filter((r) => r.label !== 'Pets').length}
+          onShowAll={() => {
+            const r = svgRef.current?.getBoundingClientRect();
+            wb.frameSims(wb.genFamily?.ids ?? [], r?.width ?? 800, r?.height ?? 600);
+          }}
+          onDone={() => {
+            const r = svgRef.current?.getBoundingClientRect();
+            wb.showEveryone({ w: r?.width ?? 800, h: r?.height ?? 600 });
+          }}
         />
       )}
       {wb.familyFocus && listOf !== 'family' && (
@@ -2893,6 +2942,15 @@ export function WhiteboardStage({ wb, svgRef, stageRef, tipsReady, onOpenSave, o
             if (wb.moveHouseholdToWorld(editNode.gid, world, house)) wb.setEditNodeId(null);
           }}
           onClose={() => wb.setEditNodeId(null)}
+          {...(isPet(editNode)
+            ? {}
+            : {
+                onFamilyByGeneration: () => {
+                  wb.setEditNodeId(null);
+                  const r = svgRef.current?.getBoundingClientRect();
+                  wb.showFamilyByGeneration(editNode.id, { w: r?.width ?? 800, h: r?.height ?? 600 });
+                },
+              })}
           onDelete={() => wb.deleteSims([editNode.id])}
           onDeleteLink={(edgeId) => wb.deleteLinks([edgeId])}
           focusName={nameFocusId === editNode.id}

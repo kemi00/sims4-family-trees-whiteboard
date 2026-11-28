@@ -1,6 +1,7 @@
 
 *{box-sizing:border-box}
-html,body,#root{margin:0;height:100%;height:100dvh;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#1b2b3a;overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+html,body,#root{margin:0;height:100%;height:100dvh;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#1b2b3a;overflow:hidden;overflow:clip;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+/* clip, not just hidden: focus moving into a panel at the window's edge can't scroll the page sideways and shift the board. */
 input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
 #root,#app{display:flex;flex-direction:column;height:100%;min-height:0}
 /* Base for the panels floating over the canvas. Deliberately scoped: the top
@@ -2126,6 +2127,8 @@ button.sheet-grab.sheet-grab.sheet-grab:focus-visible{outline:none;box-shadow:0 
 .recap__off{font-size:11.5px;color:var(--warn)}
 /* Looking back (LookBackBar.tsx): the board as it was at an upload, read only. */
 .stage--past svg g{pointer-events:none}
+/* By generation: the row names pinned at the left get a halo of the board's colour, to read over the lines they float over. */
+.genrows text{paint-order:stroke;stroke:var(--canvas);stroke-width:10px;stroke-linejoin:round}
 .lookback{position:relative;width:min(520px, 100%);box-sizing:border-box;padding:10px 12px;border:1px solid var(--line);border-radius:var(--r-surface);background:var(--chrome);box-shadow:var(--lift);color:var(--ink);font-size:12px}
 .lookback__when{margin:0 0 6px;font-size:12.5px}
 .lookback__ctl{display:flex;align-items:center;gap:6px}

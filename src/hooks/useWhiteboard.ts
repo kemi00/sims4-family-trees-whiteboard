@@ -14,7 +14,7 @@ import { logError } from '../lib/errorLog.ts';
 import { chronicleEntry, mergeChronicles, withEntry, type ChronicleEntry } from '../lib/chronicle.ts';
 import { cardYearsText, deathWindows, simYears, unionDays, yearLabel } from '../lib/calendar.ts';
 import { boardMarkers } from '../lib/markers.ts';
-import { generationLayout, type GenMode } from '../lib/generationView.ts';
+import { familyTreeOf, generationLayout, type GenMode } from '../lib/generationView.ts';
 import { cardPhoto, deletePhoto, loadPhotos, photoFromFile, photosForFile, photosFromFile, savePhoto } from '../lib/photos.ts';
 import type { WeekScope } from '../lib/weekTodo.ts';
 import { pastEdges, pastView } from '../lib/lookBack.ts';
@@ -830,8 +830,15 @@ export function useWhiteboard() {
    * own arrangement stays as it is, and cards don't move by hand there.
    */
   const [genView, setGenViewState] = useState<GenMode | null>(readGenView);
+  /**
+   * One sim's family tree by generation, the rest of the board hidden, and
+   * the arrangement to go back to (the board's, or everyone by generation).
+   */
+  const [genFamily, setGenFamily] = useState<{ id: string; back: GenMode | null } | null>(null);
   const setGenView = useCallback((mode: GenMode | null) => {
     setGenViewState(mode);
+    // Back to households and worlds: the whole board again.
+    if (!mode) setGenFamily(null);
     try {
       if (mode) localStorage.setItem(GEN_VIEW_KEY, mode);
       else localStorage.removeItem(GEN_VIEW_KEY);
@@ -845,7 +852,41 @@ export function useWhiteboard() {
     const laid = computeLayout(nodesCore, worlds, edges);
     return snap ? snapNodesToTiles(laid) : laid;
   }, [nodesCore, worlds, edges, snap]);
-  const genLaid = useMemo(() => (genView ? generationLayout(boardNodes, edges, genView) : null), [genView, boardNodes, edges]);
+  /** The family shown by generation: its sims (no pets), or null for everyone. */
+  const genFamilyIds = useMemo(() => {
+    if (!genFamily || !genView) return null;
+    const tree = familyTreeOf(genFamily.id, edges);
+    return new Set(nodesCore.filter((n) => !n.species && tree.has(n.id)).map((n) => n.id));
+  }, [genFamily, genView, edges, nodesCore]);
+  const genLaid = useMemo(
+    () => (genView ? generationLayout(boardNodes, edges, genView, genFamilyIds ?? undefined) : null),
+    [genView, boardNodes, edges, genFamilyIds],
+  );
+  /** Show one sim's family tree by generation; the rest of the board hides until Show everyone. */
+  const showFamilyByGeneration = useCallback(
+    (id: string, view?: { w: number; h: number }) => {
+      setGenFamily((cur) => ({ id, back: cur ? cur.back : genView }));
+      if (!genView) setGenView('living');
+      trackAction('/action/generations/family');
+      // The view glides to the family once its cards are in their rows, clear of the banner.
+      if (view) {
+        const tree = familyTreeOf(id, edges);
+        frameNextRef.current = { ids: nodesCore.filter((n) => !n.species && tree.has(n.id)).map((n) => n.id), ...view };
+      }
+    },
+    [genView, setGenView, edges, nodesCore],
+  );
+  /** Everyone again, arranged as before the family was shown. */
+  const showEveryone = useCallback(
+    (view?: { w: number; h: number }) => {
+      const back = genFamily?.back ?? null;
+      setGenFamily(null);
+      if (back !== genView) setGenView(back);
+      // The view stays on the family, now among everyone.
+      if (view && genFamilyIds) frameNextRef.current = { ids: [...genFamilyIds], ...view };
+    },
+    [genFamily, genFamilyIds, genView, setGenView],
+  );
   /** The board's own places: everything that arranges or saves positions works on these. */
   const nodes = boardNodes;
   /** Where cards are drawn: by generation in that view, else the board's places. */
@@ -963,10 +1004,12 @@ export function useWhiteboard() {
   const nodeVis = useCallback(
     (n: SimNode) => {
       if (past?.hidden.has(n.id)) return false;
+      // One family by generation: everyone else hides.
+      if (genFamilyIds && !genFamilyIds.has(n.id)) return false;
       const dead = n.state === DECEASED_STATE && !past?.alive.has(n.id);
       return packVis(n) && playVis(n) && !(hideDeceased && dead);
     },
-    [packVis, playVis, hideDeceased, past],
+    [packVis, playVis, hideDeceased, past, genFamilyIds],
   );
   /** Look back at chronicle upload `at` (null: back to now); nothing stays picked or open. */
   const setLookBackAt = useCallback((at: number | null) => {
@@ -3602,7 +3645,8 @@ export function useWhiteboard() {
    */
   const frameSims = useCallback(
     (ids: Iterable<string>, svgWidth: number, svgHeight: number) => {
-      const cards = [...ids].map((id) => byid[id]).filter((n): n is SimNode => !!n);
+      // Where the cards are drawn: by generation, their places in that view.
+      const cards = [...ids].map((id) => viewById[id]).filter((n): n is SimNode => !!n);
       if (!cards.length) return;
       const x0 = Math.min(...cards.map((n) => n.x));
       const y0 = Math.min(...cards.map((n) => n.y));
@@ -3611,7 +3655,8 @@ export function useWhiteboard() {
       // Clear of what floats over the board: the banner on top and, on a
       // wide screen, the key down the right and the minimap at the bottom.
       const wide = svgWidth > 700;
-      const pad = { l: 40, r: wide ? 210 : 24, t: 110, b: wide ? 90 : 120 };
+      // A banner can run to three lines on a narrow window.
+      const pad = { l: 40, r: wide ? 210 : 24, t: 190, b: wide ? 90 : 120 };
       const w = Math.max(1, svgWidth - pad.l - pad.r);
       const h = Math.max(1, svgHeight - pad.t - pad.b);
       const k = Math.max(ZOOM_MIN, Math.min(FOCUS_SIM_K, w / (x1 - x0), h / (y1 - y0)));
@@ -3621,7 +3666,7 @@ export function useWhiteboard() {
         ty: pad.t + h / 2 - ((y0 + y1) / 2) * k,
       });
     },
-    [byid],
+    [viewById],
   );
   // Frame sims a cancel moved, once their cards are in their new places.
   useEffect(() => {
@@ -5001,6 +5046,9 @@ export function useWhiteboard() {
     genView,
     setGenView,
     genRows,
+    genFamily: genFamily && genFamilyIds ? { id: genFamily.id, ids: genFamilyIds } : null,
+    showFamilyByGeneration,
+    showEveryone,
     photoUrls,
     photoOf,
     setPhoto,

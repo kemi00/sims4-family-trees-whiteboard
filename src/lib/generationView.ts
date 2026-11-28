@@ -11,7 +11,7 @@ export type GenMode = 'known' | 'living';
 /**
  * A generation row as drawn: its number (0 and below are before Gen 1), its
  * words, where it sits, how many sims it holds, where it ends, and the rule
- * over it (dashed between rows, solid where a new shelf of families starts).
+ * over it (dashed between generations, solid over the grids after them).
  */
 export type GenRow = { gen: number; label: string; y: number; count: number; x2: number; rule: 'none' | 'dash' | 'solid' };
 
@@ -66,9 +66,20 @@ export function generations(nodes: readonly SimNode[], edges: readonly Edge[], m
     livingBelow.set(id, r);
     return r;
   };
-  // Before Gen 1: the passed away with a living descendant, and the passed away whose
-  // parents all sit before Gen 1 (a great-uncle), so no one before sits among the living.
-  const before = new Set(nodes.filter((n) => hasDied(n.state) && hasLivingBelow(n.id)).map((n) => n.id));
+  const livingAbove = new Map<string, boolean>();
+  const hasLivingAbove = (id: string, seen = new Set<string>()): boolean => {
+    const hit = livingAbove.get(id);
+    if (hit !== undefined) return hit;
+    if (seen.has(id)) return false;
+    seen.add(id);
+    const r = (parents.get(id) ?? []).some((p) => ids.has(p) && (alive(p) || hasLivingAbove(p, seen)));
+    livingAbove.set(id, r);
+    return r;
+  };
+  // Before Gen 1: the passed away with a living descendant and no living ancestor, and the
+  // passed away whose parents all sit before Gen 1 (a great-uncle). A late son of living
+  // elders is counted from his parents, like the living: never above them.
+  const before = new Set(nodes.filter((n) => hasDied(n.state) && hasLivingBelow(n.id) && !hasLivingAbove(n.id)).map((n) => n.id));
   for (let grew = true; grew; ) {
     grew = false;
     for (const n of nodes) {
@@ -127,13 +138,14 @@ export function genLabel(gen: number): string {
 /** Room between cards in a row, and between rows (lines run there). */
 const COL_GAP = 40;
 const ROW_GAP = 150;
-/** Room between two families on a shelf, and between shelves. */
+/** Room between two families side by side. */
 const FAMILY_GAP = 200;
-const SHELF_GAP = 120;
-/** Room between lines of a grid (sims with no family, pets): no lines run there. */
+/** Room above a grid (sims with no family, pets): a solid rule and its name. */
+const GRID_GAP = 120;
+/** Room between lines of a grid: no lines run there. */
 const GRID_ROW_GAP = 60;
-/** The shape the shelves aim for: a little wider than tall, like a screen. */
-const ASPECT = 1.6;
+/** Cards on one line of a grid. */
+const GRID_PER_LINE = 20;
 /** Edges that make a family: parents, partners (past ones too) and siblings. */
 const FAMILY_TIES = new Set(['parent', 'marriage', 'romance', 'divorced', 'sibling']);
 
@@ -217,20 +229,59 @@ function layFamily(
 }
 
 /**
- * The board laid out by generation. Each family (sims joined by parents,
- * partners or siblings) is a block with a row per generation; the blocks sit
- * side by side on shelves that share their rows, biggest family first, the
- * shelves about as wide as a screen's shape asks. Sims with no family on the
- * board come after, in a grid, and pets last. Only positions change: the
- * board's own arrangement is untouched.
+ * A sim's family tree: everyone of their blood (their ancestors, the
+ * siblings linked to any of them, and everyone descended from those, adopted
+ * children too), and who married in: the partners, exes and co-parents of
+ * those relatives. A married-in sim's own parents aren't in it: they belong
+ * to another family's tree.
+ */
+export function familyTreeOf(id: string, edges: readonly Edge[]): Set<string> {
+  const parents = parentsMap(edges);
+  const children = new Map<string, string[]>();
+  const siblings = new Map<string, string[]>();
+  const partners = new Map<string, string[]>();
+  const link = (m: Map<string, string[]>, a: string, b: string) => m.set(a, [...(m.get(a) ?? []), b]);
+  for (const e of edges) {
+    if (e.type === 'parent') link(children, e.a, e.b);
+    else if (e.type === 'sibling') {
+      link(siblings, e.a, e.b);
+      link(siblings, e.b, e.a);
+    } else if (e.type === 'marriage' || e.type === 'romance' || e.type === 'divorced') {
+      link(partners, e.a, e.b);
+      link(partners, e.b, e.a);
+    }
+  }
+  const tops = new Set([id]);
+  for (const t of tops) for (const p of parents.get(t) ?? []) tops.add(p);
+  for (const t of [...tops]) for (const s of siblings.get(t) ?? []) tops.add(s);
+  const blood = new Set(tops);
+  for (const b of blood) for (const c of children.get(b) ?? []) blood.add(c);
+  const out = new Set(blood);
+  for (const b of blood) {
+    for (const p of partners.get(b) ?? []) out.add(p);
+    for (const c of children.get(b) ?? []) for (const p of parents.get(c) ?? []) out.add(p);
+  }
+  return out;
+}
+
+/**
+ * The board laid out by generation: one row per generation, top to bottom.
+ * Each family (sims joined by parents, partners or siblings) keeps together,
+ * side by side along the rows, biggest family first, a child under their
+ * parents. Sims with no family on the board come after, in a grid, and pets
+ * last. With `only`, just those sims are laid out (one family), counted as
+ * the whole board counts them. Only positions change: the board's own
+ * arrangement is untouched, and sims left out keep their places.
  */
 export function generationLayout(
   nodes: readonly SimNode[],
   edges: readonly Edge[],
   mode: GenMode,
+  only?: ReadonlySet<string>,
 ): { nodes: SimNode[]; rows: GenRow[] } {
   const sims = nodes.filter((n) => !n.species);
-  const pets = nodes.filter((n) => n.species);
+  const laid = only ? sims.filter((n) => only.has(n.id)) : sims;
+  const pets = only ? [] : nodes.filter((n) => n.species);
   const byId = new Map(sims.map((n) => [n.id, n]));
   const gen = generations(sims, edges, mode);
   const parents = parentsMap(edges);
@@ -242,64 +293,49 @@ export function generationLayout(
   }
   const stepX = CARD_MIN_W + COL_GAP;
   const stepY = CARD_H + ROW_GAP;
-  const fams = familiesOf(sims, edges);
+  const fams = familiesOf(laid, edges);
   const blocks = fams
-    .filter((f) => f.length > 1)
+    .filter((f) => f.length > 1 || only)
     .map((f) => layFamily(f.map((id) => byId.get(id)!), gen, parents, partnersOf))
     .sort((a, b) => b.ids.length - a.ids.length || a.gens[0]! - b.gens[0]!);
-  const alone = fams.filter((f) => f.length === 1).map((f) => byId.get(f[0]!)!);
-
-  const widthOf = (b: Block) => b.cols * stepX - COL_GAP;
-  const area = blocks.reduce((s, b) => s + (widthOf(b) + FAMILY_GAP) * b.gens.length * stepY, 0) + (alone.length + pets.length) * stepX * stepY;
-  const shelfW = Math.max(CARD_MIN_W * 8, ...blocks.map(widthOf), Math.sqrt(area * ASPECT));
-
-  // First fit: each family on the first shelf with room, else a new shelf.
-  const shelves: { blocks: { b: Block; x: number }[]; used: number }[] = [];
-  for (const b of blocks) {
-    const w = widthOf(b);
-    let shelf = shelves.find((s) => s.used + FAMILY_GAP + w <= shelfW);
-    if (!shelf) {
-      shelf = { blocks: [], used: -FAMILY_GAP };
-      shelves.push(shelf);
-    }
-    shelf.blocks.push({ b, x: shelf.used + FAMILY_GAP });
-    shelf.used += FAMILY_GAP + w;
-  }
+  const alone = only ? [] : fams.filter((f) => f.length === 1).map((f) => byId.get(f[0]!)!);
 
   const placed: SimNode[] = [];
   const rows: GenRow[] = [];
-  let top = 0;
-  for (const shelf of shelves) {
-    const bands = [...new Set(shelf.blocks.flatMap(({ b }) => b.gens))].sort((a, b) => a - b);
-    const yOf = new Map(bands.map((g, i) => [g, top + i * stepY]));
-    const count = new Map<number, number>();
-    for (const { b, x } of shelf.blocks)
-      for (const id of b.ids) {
-        const g = gen.get(id)!;
-        count.set(g, (count.get(g) ?? 0) + 1);
-        placed.push({ ...byId.get(id)!, x: x + b.col.get(id)! * stepX, y: yOf.get(g)!, ox: 0, oy: 0 });
-      }
-    bands.forEach((g, i) =>
-      rows.push({ gen: g, label: genLabel(g), y: yOf.get(g)!, count: count.get(g) ?? 0, x2: shelf.used + 80, rule: i ? 'dash' : rows.length ? 'solid' : 'none' }),
-    );
-    top += bands.length * stepY + SHELF_GAP;
+  // One row per generation; the families side by side along them.
+  const bands = [...new Set(blocks.flatMap((b) => b.gens))].sort((a, b) => a - b);
+  const yOf = new Map(bands.map((g, i) => [g, i * stepY]));
+  const count = new Map<number, number>();
+  let x = 0;
+  for (const b of blocks) {
+    for (const id of b.ids) {
+      const g = gen.get(id)!;
+      count.set(g, (count.get(g) ?? 0) + 1);
+      placed.push({ ...byId.get(id)!, x: x + b.col.get(id)! * stepX, y: yOf.get(g)!, ox: 0, oy: 0 });
+    }
+    x += b.cols * stepX - COL_GAP + FAMILY_GAP;
   }
+  const right = Math.max(0, x - FAMILY_GAP) + 80;
+  bands.forEach((g, i) => rows.push({ gen: g, label: genLabel(g), y: yOf.get(g)!, count: count.get(g) ?? 0, x2: right, rule: i ? 'dash' : 'none' }));
+  let top = bands.length * stepY;
 
   // A grid for the rest: sims with no family on the board, then pets.
-  const grid = (list: readonly SimNode[], gen: number, label: string) => {
+  const grid = (list: readonly SimNode[], g: number, label: string) => {
     if (!list.length) return;
-    const per = Math.max(1, Math.floor((shelfW + COL_GAP) / stepX));
+    top += GRID_GAP;
     const lineH = CARD_H + GRID_ROW_GAP;
     list
       .slice()
       .sort((a, b) => a.x - b.x || a.y - b.y)
-      .forEach((n, i) => placed.push({ ...n, x: (i % per) * stepX, y: top + Math.floor(i / per) * lineH, ox: 0, oy: 0 }));
-    const lines = Math.ceil(list.length / per);
-    rows.push({ gen, label, y: top, count: list.length, x2: Math.min(list.length, per) * stepX - COL_GAP + 80, rule: rows.length ? 'solid' : 'none' });
-    top += lines * lineH - GRID_ROW_GAP + ROW_GAP + SHELF_GAP;
+      .forEach((n, i) => placed.push({ ...n, x: (i % GRID_PER_LINE) * stepX, y: top + Math.floor(i / GRID_PER_LINE) * lineH, ox: 0, oy: 0 }));
+    const lines = Math.ceil(list.length / GRID_PER_LINE);
+    rows.push({ gen: g, label, y: top, count: list.length, x2: Math.min(list.length, GRID_PER_LINE) * stepX - COL_GAP + 80, rule: rows.length ? 'solid' : 'none' });
+    top += lines * lineH - GRID_ROW_GAP + ROW_GAP;
   };
   // With no parents, children or partners on the board, they are Gen 1 in both counts.
   grid(alone, 1, 'Gen 1, no family on the board');
   grid(pets, Infinity, 'Pets');
+  // Sims left out (another family) keep their board places; the view hides them.
+  if (only) for (const n of nodes) if (!only.has(n.id) || n.species) placed.push(n);
   return { nodes: placed, rows };
 }

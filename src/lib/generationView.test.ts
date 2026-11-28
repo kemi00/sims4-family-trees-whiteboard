@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { generationLayout, generations } from './generationView.ts';
+import { familyTreeOf, generationLayout, generations } from './generationView.ts';
 import type { Edge, SimNode } from '../types/whiteboard.ts';
 
 const sim = (id: string, extra: Partial<SimNode> = {}): SimNode =>
@@ -66,6 +66,13 @@ describe('generations', () => {
     assert.deepEqual(['Gran', 'Mum', 'LateDad', 'Kid'].map((id) => g.get(id)), [1, 2, 2, 3]);
   });
 
+  it('counts a late son of living elders from his parents, never above them', () => {
+    const fam = [sim('Eleanor', { age: 'Elder' }), sim('Ekram', { age: 'Elder' }), sim('LateSon', { state: 'Deceased' }), sim('Rohan', { age: 'Teen' })];
+    const e: Edge[] = [parent('Eleanor', 'LateSon'), parent('Ekram', 'LateSon'), parent('LateSon', 'Rohan')];
+    const g = generations(fam, e, 'living');
+    assert.deepEqual(['Eleanor', 'Ekram', 'LateSon', 'Rohan'].map((id) => g.get(id)), [1, 1, 2, 3]);
+  });
+
   it('keeps each family together and puts sims with no family in a grid of their own', () => {
     const fam = [sim('A'), sim('B'), sim('C', { age: 'Child' }), sim('Lone', { x: 5 }), sim('D'), sim('E', { age: 'Child' })];
     const e: Edge[] = [parent('A', 'C'), parent('B', 'C'), parent('D', 'E')];
@@ -77,5 +84,33 @@ describe('generations', () => {
     assert.equal(at.get('E')!.y, at.get('C')!.y);
     assert.deepEqual(rows.map((r) => `${r.label} ${r.count}`), ['Gen 1 3', 'Gen 2 2', 'Gen 1, no family on the board 1']);
     assert.ok(at.get('Lone')!.y > at.get('E')!.y);
+  });
+
+  it('puts every family on the same rows, one row per generation', () => {
+    const fam = [sim('A'), sim('B', { age: 'Child' }), sim('C', { age: 'Child' }), sim('D'), sim('E', { age: 'Child' })];
+    const e: Edge[] = [parent('A', 'B'), parent('A', 'C'), parent('D', 'E')];
+    const { rows } = generationLayout(fam, e, 'known');
+    assert.deepEqual(rows.map((r) => r.label), ['Gen 1', 'Gen 2']);
+  });
+
+  it('finds a family tree: blood, adopted and married in, not the in-laws’ own parents', () => {
+    const e: Edge[] = [
+      parent('Gran', 'Mum'),
+      parent('Gran', 'Aunt'),
+      parent('Aunt', 'Cousin'),
+      parent('Mum', 'Kid'),
+      parent('Dad', 'Kid'),
+      parent('DadsMum', 'Dad'),
+      parent('Mum', 'Adopted', { adopted: true }),
+      { id: 'w', a: 'Kid', b: 'Spouse', type: 'marriage' },
+      parent('SpousesDad', 'Spouse'),
+    ];
+    const tree = familyTreeOf('Kid', e);
+    assert.deepEqual([...tree].sort(), ['Adopted', 'Aunt', 'Cousin', 'Dad', 'DadsMum', 'Gran', 'Kid', 'Mum', 'Spouse'].sort());
+    // Laid out alone: only the tree's sims move; the rest keep their places.
+    const all = ['Gran', 'Mum', 'Aunt', 'Cousin', 'Kid', 'Dad', 'DadsMum', 'Adopted', 'Spouse', 'SpousesDad'].map((id) => sim(id, { x: 9999 }));
+    const { nodes: laid } = generationLayout(all, e, 'known', tree);
+    assert.equal(laid.find((n) => n.id === 'SpousesDad')!.x, 9999);
+    assert.equal(laid.length, all.length);
   });
 });

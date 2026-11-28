@@ -18,7 +18,7 @@ import {
 } from 'react';
 import { AGES, DECEASED_STATE, DYNASTY_ROLES, GENDERS, GHOST_STATE, LIFE_STATES, OCC, PLAYABILITY, hasDied } from '../lib/constants.ts';
 import { useCompactChrome } from '../hooks/useCompactChrome.ts';
-import { BookOpenText, CaretDown, Copy, DotsThreeVertical, Info, Trash } from '../icons.ts';
+import { BookOpenText, CaretDown, Copy, DotsThreeVertical, Info, Rows, Trash } from '../icons.ts';
 import { useLightDismiss } from '../hooks/useLightDismiss.ts';
 import { useGameNames } from '../hooks/useGameNames.ts';
 import { GameIcon, SimLife } from './SimLife.tsx';
@@ -375,6 +375,8 @@ type Props = {
   hasGame?: (pack: string) => boolean;
   /** Open the Chronicle on this sim's story; absent while the story is empty. */
   onStory?: () => void;
+  /** Show their family tree by generation, the rest of the board hidden. */
+  onFamilyByGeneration?: () => void;
   /** When this sim reaches a life stage, in words: "Adult in 13 days of playing the Goth household". */
   whenOf?: (stage: string) => string | null;
   /** Their household's money, for the Lives in card: "§45,500 in funds". */
@@ -425,6 +427,7 @@ export function SimEditor({
   petKinds,
   hasGame = () => true,
   onStory,
+  onFamilyByGeneration,
   whenOf,
   funds,
   calendar = null,
@@ -1330,6 +1333,21 @@ export function SimEditor({
                 }
               }}
             >
+              {onFamilyByGeneration && (
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="edmenu__item"
+                  title="Their blood relatives and everyone who married in, in rows by generation. The rest of the board hides until you show everyone again."
+                  onClick={() => {
+                    setMenuOpen(false);
+                    onFamilyByGeneration();
+                  }}
+                >
+                  <Rows aria-hidden="true" />
+                  <span>Family by generation</span>
+                </button>
+              )}
               {n.saveSimId && (
                 <button type="button" role="menuitem" className="edmenu__item" onClick={() => void copySimId()}>
                   <Copy aria-hidden="true" />
