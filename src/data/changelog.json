@@ -1,6 +1,11 @@
 {
  "entries": [
   {
+   "sha": "089b97e",
+   "date": "2026-11-28",
+   "text": "By generation, the rows' names have a column of their own on the left, and the cards start after it. View now opens in the panel at the right, like Highlight and Filters."
+  },
+  {
    "sha": "236ee92",
    "date": "2026-11-28",
    "text": "Filters is cleaner: plain rows with switches, and Games and Play say what they hide. A parent line fades when everyone it joins has passed away, as a couple's line does."
