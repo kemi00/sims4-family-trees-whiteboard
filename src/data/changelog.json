@@ -1,6 +1,11 @@
 {
  "entries": [
   {
+   "sha": "c1242c4",
+   "date": "2026-11-28",
+   "text": "Photos, nicknames and custom markers are parked for now: gone from the sim editor, the cards and View. Nothing you added is lost; they come back when they return."
+  },
+  {
    "sha": "e69fdb8",
    "date": "2026-11-28",
    "text": "A new game's save now reads by the game's defaults (Normal lifespan, 7-day seasons, every household aging), each marked \"game default\" until you change one in Game Options."
