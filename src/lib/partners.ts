@@ -98,6 +98,19 @@ export function isFarKin(k: { up: number; down: number }): boolean {
   return Math.min(k.up, k.down) >= FAR_KIN_GENERATIONS;
 }
 
+/**
+ * Whether the game keeps two blood relatives from romance and marriage.
+ * Since its February 2026 update it does for anyone up or down the line,
+ * siblings, aunts and nieces (and grand-aunts and grandnieces), first
+ * cousins and first cousins once removed; second cousins and further are
+ * free. The board draws the line where the finder does (isFarKin), so
+ * first cousins twice removed, not confirmed either way, count as kept.
+ * Undefined kinship (no shared ancestor) is no family.
+ */
+export function gameForbidsRomance(k: { up: number; down: number } | undefined): boolean {
+  return !!k && !isFarKin(k);
+}
+
 const ORDINALS = ['', 'first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth'];
 const TIMES = ['', 'once', 'twice', 'three times', 'four times'];
 
@@ -338,6 +351,8 @@ export type PartnerHit = {
   related: boolean;
   /** How, for a relative: "first cousin", "aunt", "sister" (kinText). */
   kin?: string;
+  /** Family too close for the game to let them romance or marry (gameForbidsRomance). */
+  forbidden: boolean;
   /** Married to someone on the board. */
   married: boolean;
 };
@@ -368,17 +383,15 @@ export function partnerSearch(opts: {
   const married = new Set(
     edges.filter((e) => e.type === 'marriage' && isOngoingCouple(e, edges) && !endedByPassing(e, (x) => dead.has(x))).flatMap((e) => [e.a, e.b]),
   );
-  const kinOf = (n: SimNode) => {
-    const k = blood.has(n.id) ? kinship(id, n.id, edges) : undefined;
-    return k ? kinText(k, n.gender) : undefined;
-  };
   const hit = (n: SimNode, candidate?: PartnerCandidate): PartnerHit => {
-    const kin = candidate?.kin ?? kinOf(n);
+    const k = blood.has(n.id) ? kinship(id, n.id, edges) : undefined;
+    const kin = candidate?.kin ?? (k ? kinText(k, n.gender) : undefined);
     return {
       id: n.id,
       ...(candidate ? { candidate } : {}),
       related: blood.has(n.id),
       ...(kin ? { kin } : {}),
+      forbidden: gameForbidsRomance(k),
       married: married.has(n.id),
     };
   };

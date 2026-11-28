@@ -1,6 +1,7 @@
 import { SheetGrabber } from './SheetGrabber.tsx';
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { CloseButton } from './CloseButton.tsx';
+import { Prohibit } from '../icons.ts';
 import { dynastyNames } from '../lib/generations.ts';
 import { dynastyRiskMap } from '../lib/dynastyMenu.ts';
 import { SimCard } from './SimCard.tsx';
@@ -97,6 +98,9 @@ function writeFlag(key: string, on: boolean): void {
   }
 }
 
+/** "First cousin" from "first cousin". */
+const upperFirst = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
 /** The Title menu's words for a choice: "Any title", "Rank 9 or higher". */
 function titleChoiceText(value: string): string {
   return value === 'titled' ? 'Any title' : `Rank ${value.slice(1)} or higher`;
@@ -168,8 +172,8 @@ export function PartnerMenu({ menu, nodes, byid, edges, saveGame, onChoice, onPi
   );
   /** What the list shows: every match for a name, else the filtered partners, the first few until Show more. */
   const shown = searching
-    ? hits.map((h) => ({ id: h.id, candidate: h.candidate, related: h.related, kin: h.kin }))
-    : (all ? listed : listed.slice(0, SHOWN)).map((o) => ({ id: o.id, candidate: o.candidate, related: false, kin: o.candidate.kin }));
+    ? hits.map((h) => ({ id: h.id, candidate: h.candidate, related: h.related, kin: h.kin, forbidden: h.forbidden }))
+    : (all ? listed : listed.slice(0, SHOWN)).map((o) => ({ id: o.id, candidate: o.candidate, related: false, kin: o.candidate.kin, forbidden: false }));
   // Nothing stays lit once the menu closes (the latest onHover, not the first).
   const hoverRef = useRef(onHover);
   useEffect(() => {
@@ -456,6 +460,7 @@ export function PartnerMenu({ menu, nodes, byid, edges, saveGame, onChoice, onPi
                     risks={risks}
                     related={h.related}
                     {...(h.kin ? { kin: h.kin } : {})}
+                    {...(h.forbidden ? { forbidden: `${upperFirst(h.kin ?? 'close family')}: the game won’t let them romance or marry` } : {})}
                     {...(!h.candidate && unborn.has(h.id) ? { what: UNBORN_STAGE } : {})}
                     markerDefs={markers}
                     couples={coupleLine(couples.get(h.id), nameOf)}
@@ -478,6 +483,13 @@ export function PartnerMenu({ menu, nodes, byid, edges, saveGame, onChoice, onPi
         <button type="button" className="edlink pmenu__more" onClick={() => setAll(!all)}>
           {all ? 'Show fewer' : `Show ${listed.length - SHOWN} more`}
         </button>
+      )}
+      {/* The mark explained where it shows: a tap on a card picks it, so its tip is for a pointer only. */}
+      {shown.some((h) => h.forbidden) && (
+        <p className="pmenu__hint pmenu__hint--no">
+          <Prohibit weight="bold" aria-hidden="true" />
+          <span>Close family: the game won’t let them romance or marry.</span>
+        </p>
       )}
       <p className="pmenu__hint">
         {searching

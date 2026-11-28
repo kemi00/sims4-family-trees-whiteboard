@@ -988,6 +988,8 @@ svg{width:100%;height:100%;display:block;touch-action:none}
 .pmenu .pmenu__list{max-height:300px;overflow-y:auto;overscroll-behavior:contain;padding-right:2px}
 .pmenu__empty{margin:4px 2px;color:var(--ink-2)}
 .pmenu__hint{margin:8px 2px 0;font-size:11px;color:var(--ink-3)}
+.pmenu__hint--no{display:flex;align-items:flex-start;gap:4px;color:var(--ink-2)}
+.pmenu__hint--no svg{flex:none;width:12px;height:12px;margin-top:1px;color:var(--danger)}
 .pmenu__done{margin:0 0 6px;font-weight:600;color:var(--done)}
 .pmenu__ask{margin:0 0 6px;font-size:12.5px;font-weight:600;color:var(--ink)}
 .menu .pmenu__move{justify-content:flex-start;margin:3px 0;padding:8px 10px;border-radius:var(--r-control);font-weight:600;color:var(--ink)}
@@ -2012,6 +2014,9 @@ button.sheet-grab.sheet-grab.sheet-grab:focus-visible{outline:none;box-shadow:0 
 .simcard__meta{font-size:10.5px;font-weight:400;color:#5c6673}
 .simcard__flags{font-size:10px;font-weight:400;color:var(--warn)}
 .simcard__risk{font-weight:600;color:var(--warn-strong)}
+/* Family the game won't let them romance or marry: a mark after the name, never a block. */
+.simcard__no{display:inline-flex;margin-left:5px;vertical-align:-2px;color:var(--danger)}
+.simcard__no svg{width:12px;height:12px}
 /* Age and gender: two ways of narrowing the partner list, side by side. */
 .editor .edfilters{display:flex;gap:8px}
 .editor .edfilters select{flex:1 1 0;min-width:0}

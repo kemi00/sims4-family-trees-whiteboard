@@ -29,6 +29,12 @@ export type SimCardOptions = {
   related?: boolean;
   /** Kin the finder lets in ("second cousin"), said in place of "related". */
   kin?: string;
+  /**
+   * Family too close for the game to let them romance or marry: a small
+   * prohibited mark after the name, this its tip ("First cousin: the game
+   * won’t let them romance or marry"). Only a mark: any plan stays possible.
+   */
+  forbidden?: string;
   /** The board's markers: those the sim carries show before the name, as on the board. */
   markerDefs?: readonly SimMarker[];
   married?: boolean;

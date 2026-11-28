@@ -1,4 +1,5 @@
 import { Fragment } from 'react';
+import { Prohibit } from '../icons.ts';
 import { simCardLines, type SimCardOptions } from '../lib/simCard.ts';
 import type { SimNode } from '../types/whiteboard.ts';
 
@@ -21,8 +22,15 @@ export function SimCard({ sim, when, ...opts }: Props) {
   return (
     <>
       <span className="simcard__name">
-        {mark ? `${mark} ` : ''}
-        {name}
+        <span>
+          {mark ? `${mark} ` : ''}
+          {name}
+        </span>
+        {opts.forbidden && (
+          <span className="simcard__no" role="img" aria-label={opts.forbidden} data-tip={opts.forbidden}>
+            <Prohibit weight="bold" aria-hidden="true" />
+          </span>
+        )}
       </span>
       <span className="simcard__meta">{meta}</span>
       {flags.length > 0 && (

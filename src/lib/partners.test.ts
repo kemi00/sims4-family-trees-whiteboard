@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import type { Edge, SimNode, SimLife } from '../types/whiteboard.ts';
-import { bloodRelatives, kinText, partnerStage, UNBORN_STAGE, coupleLine, couplesNow, filterPartners, gapText, livesApart, moveInChoices, partnerCandidates, partnerCounts, partnerOptions, partnerSearch, partnerWorlds, kinship, cousinText, isFarKin, partnerTitleChoices, partnerMarkerCounts } from './partners.ts';
+import { bloodRelatives, gameForbidsRomance, kinText, partnerStage, UNBORN_STAGE, coupleLine, couplesNow, filterPartners, gapText, livesApart, moveInChoices, partnerCandidates, partnerCounts, partnerOptions, partnerSearch, partnerWorlds, kinship, cousinText, isFarKin, partnerTitleChoices, partnerMarkerCounts } from './partners.ts';
 import { NOT_IN_WORLD } from './constants.ts';
 import { unhousedGid } from './unhoused.ts';
 
@@ -348,10 +348,21 @@ describe('kin words', () => {
     );
   });
 
+  it('marks family the game keeps from romance: closer than second cousins', () => {
+    const kept = [[0, 1], [1, 0], [3, 0], [1, 1], [1, 2], [2, 1], [1, 3], [3, 1], [2, 2], [2, 3], [3, 2], [2, 4]];
+    const free = [[3, 3], [3, 4], [4, 4]];
+    assert.deepEqual(kept.map(([up, down]) => gameForbidsRomance({ up: up!, down: down! })), kept.map(() => true));
+    assert.deepEqual(free.map(([up, down]) => gameForbidsRomance({ up: up!, down: down! })), free.map(() => false));
+    assert.equal(gameForbidsRomance(undefined), false);
+  });
+
   it('says how a relative found by name is related', () => {
     const nodes = ['Me', 'Sis', 'Cousin', 'Aunt'].map((id) => sim(id, 'Young Adult', { sur: 'Behr', life: life('Young Adult', 4) }));
     const edges = [parent('Mum', 'Me'), parent('Mum', 'Sis'), parent('Gran', 'Mum'), parent('Gran', 'Aunt'), parent('Aunt', 'Cousin')];
     const hits = partnerSearch({ id: 'Me', nodes, edges, query: 'Behr' });
     assert.deepEqual(hits.map((h) => [h.id, h.kin]).sort(), [['Aunt', 'aunt'], ['Cousin', 'first cousin'], ['Sis', 'sister']]);
+    assert.ok(hits.every((h) => h.forbidden));
+    const far = partnerSearch({ id: 'Me', nodes: [...nodes, sim('Stranger', 'Young Adult', { sur: 'Behr', life: life('Young Adult', 4) })], edges, query: 'Stranger' });
+    assert.deepEqual(far.map((h) => [h.id, h.forbidden]), [['Stranger', false]]);
   });
 });
