@@ -125,8 +125,10 @@ function stageLines(stage: string, n: Pick<SimNode, 'gender' | 'species'>, years
   ];
 }
 
-/** The room a crest takes before a dynasty's name: 13px and a space. */
-const CREST_ROOM = 15;
+/** The room a crest takes before a dynasty's name: 13px and a clear gap on each side, so it never touches the name. */
+const CREST_ROOM = 19;
+/** How far the crest stands from the text before it, to even the gaps either side of it. */
+const CREST_LEAD = 1.5;
 
 /** Where a card's text starts when it has a photo: right of the 44px circle. */
 const TEXT_BESIDE_PHOTO = 64;
@@ -371,7 +373,7 @@ export const SimNodeView = memo(function SimNodeView({
                 <>
                   {at >= 0 &&
                     crestUrls.map((u) => (
-                      <image key={u} href={u} x={crestX} y={72 - 11} width={13} height={13} style={{ pointerEvents: 'none' }} />
+                      <image key={u} href={u} x={crestX + CREST_LEAD} y={72 - 11} width={13} height={13} style={{ pointerEvents: 'none' }} />
                     ))}
             <text x={tx} y={72} fontSize={10.5} fill="#697380" data-tip={lastTitle || undefined}>
               {line.map((p, i) =>

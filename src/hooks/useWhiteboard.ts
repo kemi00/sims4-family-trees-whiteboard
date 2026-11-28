@@ -15,6 +15,7 @@ import { chronicleEntry, mergeChronicles, withEntry, type ChronicleEntry } from 
 import { cardYearsText, deathWindows, simYears, unionDays, yearLabel } from '../lib/calendar.ts';
 import { boardMarkers } from '../lib/markers.ts';
 import { familyTreeOf, generationLayout, type GenMode } from '../lib/generationView.ts';
+import { genTreeEdges } from '../lib/genTreeLines.ts';
 import { cardPhoto, deletePhoto, loadPhotos, photoFromFile, photosForFile, photosFromFile, savePhoto } from '../lib/photos.ts';
 import type { WeekScope } from '../lib/weekTodo.ts';
 import { pastEdges, pastView } from '../lib/lookBack.ts';
@@ -139,6 +140,7 @@ import type {
   ConnSrc,
   DeceasedMark,
   Edge,
+  EdgeRenderData,
   Group,
   HouseholdAgeUp,
   HouseholdMove,
@@ -1065,22 +1067,32 @@ export function useWhiteboard() {
   );
 
   const [routeCache] = useState(() => new RouteCache());
-  const edgeData = useMemo(
-    () =>
-      skipRoute
-        ? EMPTY_EDGE_DATA
-        : computeEdgeRenderData({
-            nodes: viewNodes,
-            edges: viewEdges,
-            // By generation there are no household or world boxes to route around.
-            groups: genView ? [] : groups,
-            show: genView ? { ...show, groups: false, worlds: false } : show,
-            packVis: nodeVis,
-            fastRoute,
-            cache: routeCache,
-          }),
-    [viewNodes, viewEdges, groups, show, nodeVis, fastRoute, skipRoute, routeCache, genView],
-  );
+  const edgeData = useMemo((): EdgeRenderData => {
+    if (skipRoute) return EMPTY_EDGE_DATA;
+    if (!genLaid) {
+      return computeEdgeRenderData({ nodes: viewNodes, edges: viewEdges, groups, show, packVis: nodeVis, fastRoute, cache: routeCache });
+    }
+    // By generation: the tree's own lines, and the few links a tree can't show drawn the usual way,
+    // with no household or world boxes to go round. No arrowheads or household dashes: rows say who came first.
+    const tree = genTreeEdges(genLaid.links, viewById, viewEdges, new Set(viewEdges.map((e) => e.id)), nodeVis);
+    const rest = computeEdgeRenderData({
+      nodes: viewNodes,
+      edges: viewEdges.filter((e) => !genLaid.links.drawn.has(e.id)),
+      groups: [],
+      show: { ...show, groups: false, worlds: false },
+      packVis: nodeVis,
+      fastRoute,
+      cache: routeCache,
+    });
+    return {
+      blood: [...tree.blood, ...rest.blood.map(({ arrows: _a, cross: _c, ...p }) => p)],
+      unions: [...tree.unions, ...rest.unions.map(({ arrows: _a, cross: _c, ...u }) => u)],
+      customs: rest.customs,
+      secrets: [...(tree.secrets ?? []), ...(rest.secrets ?? [])],
+      ...(tree.jumps ? { jumps: tree.jumps } : {}),
+      rects: rest.rects,
+    };
+  }, [viewNodes, viewEdges, viewById, groups, show, nodeVis, fastRoute, skipRoute, routeCache, genLaid]);
 
   const nodeBuckets = useMemo(() => bucketNodes(viewNodes), [viewNodes]);
 

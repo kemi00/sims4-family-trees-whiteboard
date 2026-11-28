@@ -27,7 +27,8 @@ export type KeyMark =
   | 'offPlan'
   | 'closing'
   | 'householdWarn'
-  | 'otherLink';
+  | 'otherLink'
+  | 'jump';
 
 export const ALL_KEY_MARKS: ReadonlySet<KeyMark> = new Set<KeyMark>([
   'secretParent',
@@ -48,6 +49,7 @@ export const ALL_KEY_MARKS: ReadonlySet<KeyMark> = new Set<KeyMark>([
   'closing',
   'householdWarn',
   'otherLink',
+  'jump',
 ]);
 
 /** The marks the board shows now: its cards and links as drawn (filters applied). */
@@ -62,6 +64,8 @@ export function keyMarks(board: {
   closing: boolean;
   /** A household tag has a ⚠: a home still to choose, or past the household limit. */
   householdWarn?: boolean;
+  /** By generation, a chip names a relative who stands elsewhere. */
+  jumps?: boolean;
 }): Set<KeyMark> {
   const out = new Set<KeyMark>();
   const dead = new Set(board.nodes.filter((n) => n.state === DECEASED_STATE).map((n) => n.id));
@@ -85,5 +89,6 @@ export function keyMarks(board: {
   if (board.offPlan) out.add('offPlan');
   if (board.closing) out.add('closing');
   if (board.householdWarn) out.add('householdWarn');
+  if (board.jumps) out.add('jump');
   return out;
 }

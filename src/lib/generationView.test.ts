@@ -1,11 +1,56 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { familyTreeOf, generationLayout, generations } from './generationView.ts';
+import { genTreeEdges } from './genTreeLines.ts';
 import type { Edge, SimNode } from '../types/whiteboard.ts';
 
 const sim = (id: string, extra: Partial<SimNode> = {}): SimNode =>
   ({ id, first: id, sur: 'X', age: 'Adult', gender: 'Female', state: 'Sim', gid: 'W||X', hh: 'X', world: 'W', x: 0, y: 0, w: 200, h: 100, ...extra }) as SimNode;
 const parent = (a: string, b: string, extra: Partial<Edge> = {}): Edge => ({ id: `${a}>${b}`, a, b, type: 'parent', ...extra });
+const wed = (a: string, b: string, type: Edge['type'] = 'marriage'): Edge => ({ id: `${a}=${b}`, a, b, type });
+
+type P = [number, number];
+/**
+ * What the tree's lines do wrong, counted: pieces that run behind another
+ * sim's card, crossings between lines, and two families' bars sharing a
+ * stretch. Each is 0 on a tidy tree.
+ */
+function lineFaults(nodes: SimNode[], edges: Edge[]) {
+  const byid = Object.fromEntries(nodes.map((n) => [n.id, n]));
+  const { nodes: laid, links } = generationLayout(nodes, edges, 'living');
+  const at = Object.fromEntries(laid.map((n) => [n.id, n]));
+  const data = genTreeEdges(links, at, edges, new Set(edges.map((e) => e.id)), () => true);
+  const ends = (ids: string[]) => new Set(ids.flatMap((id) => edges.filter((e) => e.id === id).flatMap((e) => [e.a, e.b])));
+  const paths: { pts: P[]; own: Set<string> }[] = [
+    ...data.blood.map((b) => ({ pts: b.pts as P[], own: ends(b.ids) })),
+    ...data.unions.map((u) => ({ pts: u.pts.split(' ').map((q) => q.split(',').map(Number) as P), own: new Set([u.a, u.b]) })),
+  ];
+  let behind = 0;
+  for (const p of paths)
+    for (let i = 1; i < p.pts.length; i++)
+      for (const n of laid) {
+        if (p.own.has(n.id) || !byid[n.id]) continue;
+        const [a, b] = [p.pts[i - 1]!, p.pts[i]!];
+        if (Math.max(a[0], b[0]) > n.x + 1 && Math.min(a[0], b[0]) < n.x + n.w - 1 && Math.max(a[1], b[1]) > n.y + 1 && Math.min(a[1], b[1]) < n.y + n.h - 1) behind++;
+      }
+  const segs = paths.flatMap((p, k) => p.pts.slice(1).map((b, i) => ({ a: p.pts[i]!, b, k })));
+  const flat = segs.filter((s) => Math.abs(s.a[1] - s.b[1]) < 0.5 && Math.abs(s.a[0] - s.b[0]) > 0.5);
+  const up = segs.filter((s) => Math.abs(s.a[0] - s.b[0]) < 0.5 && Math.abs(s.a[1] - s.b[1]) > 0.5);
+  let crossings = 0;
+  for (const h of flat)
+    for (const v of up) {
+      const [x, y] = [v.a[0], h.a[1]];
+      if (h.k !== v.k && x > Math.min(h.a[0], h.b[0]) + 1 && x < Math.max(h.a[0], h.b[0]) - 1 && y > Math.min(v.a[1], v.b[1]) + 1 && y < Math.max(v.a[1], v.b[1]) - 1) crossings++;
+    }
+  let shared = 0;
+  for (let i = 0; i < flat.length; i++)
+    for (let j = i + 1; j < flat.length; j++) {
+      const [a, b] = [flat[i]!, flat[j]!];
+      const same = [...paths[a.k]!.own].join() === [...paths[b.k]!.own].join();
+      if (!same && Math.abs(a.a[1] - b.a[1]) < 0.5 && Math.min(a.a[0], a.b[0]) < Math.max(b.a[0], b.b[0]) - 1 && Math.min(b.a[0], b.b[0]) < Math.max(a.a[0], a.b[0]) - 1) shared++;
+    }
+  return { behind, crossings, shared, laid: at, links, data };
+}
 
 describe('generations', () => {
   // GreatGran (passed) → Gran (passed) → Mum → Kid; Mum married In-law (no parents); a Gen 1 elder has a baby with Kid's generation.
@@ -112,5 +157,63 @@ describe('generations', () => {
     const { nodes: laid } = generationLayout(all, e, 'known', tree);
     assert.equal(laid.find((n) => n.id === 'SpousesDad')!.x, 9999);
     assert.equal(laid.length, all.length);
+  });
+
+  it('keeps a married-in partner in their own row, beside their partner, the place under them free', () => {
+    // Arnessa → Hector; Hector marries Hilary (no parents: Gen 1); their children Greta and Jace; Tybalt's two beside them.
+    const fam = ['Arnessa', 'Hector', 'Hilary', 'Greta', 'Jace', 'Tybalt', 'Beatrice', 'Celeste'].map((id) => sim(id));
+    const e = [parent('Arnessa', 'Hector'), wed('Hector', 'Hilary'), parent('Hector', 'Greta'), parent('Hilary', 'Greta'), parent('Hector', 'Jace'), parent('Hilary', 'Jace'), parent('Tybalt', 'Beatrice'), parent('Tybalt', 'Celeste')];
+    const { behind, crossings, shared, laid } = lineFaults(fam, e);
+    assert.equal(laid.Hilary!.y, laid.Arnessa!.y, 'Hilary stays in Gen 1');
+    assert.ok(laid.Hector!.y > laid.Hilary!.y);
+    assert.equal(Math.abs(laid.Hilary!.x - laid.Hector!.x), 240, 'in the column next to Hector');
+    assert.ok(!Object.values(laid).some((n) => n.y === laid.Hector!.y && n.id !== 'Hector' && Math.abs(n.x - laid.Hilary!.x) < 240), 'the place under her stays free');
+    // Their children centred under the badge on the line between them.
+    const ring = (laid.Hector!.x + 200 + laid.Hilary!.x + 100) / 2;
+    assert.ok(Math.abs((laid.Greta!.x + laid.Jace!.x) / 2 + 100 - ring) < 1);
+    assert.deepEqual({ behind, crossings, shared }, { behind: 0, crossings: 0, shared: 0 });
+  });
+
+  it('puts a child whose partner stands in the parents’ row at the end of the siblings, the partner outside', () => {
+    // Minerva → Gemma, Darrel; Darrel's girlfriend Emilia has no parents here: Gen 1, beside Minerva's row.
+    const fam = [sim('Minerva', { age: 'Elder' }), sim('Darrel', { age: 'Young Adult' }), sim('Gemma', { age: 'Teen' }), sim('Kit', { age: 'Child' }), sim('Emilia', { age: 'Young Adult' })];
+    const e = [parent('Minerva', 'Darrel'), parent('Minerva', 'Gemma'), parent('Minerva', 'Kit'), wed('Darrel', 'Emilia', 'romance')];
+    const { behind, crossings, shared, laid } = lineFaults(fam, e);
+    assert.equal(laid.Emilia!.y, laid.Minerva!.y);
+    assert.ok(laid.Darrel!.x > laid.Gemma!.x && laid.Darrel!.x > laid.Kit!.x, 'Darrel at the end');
+    assert.ok(laid.Emilia!.x > laid.Darrel!.x, 'Emilia on the outer side');
+    assert.deepEqual({ behind, crossings, shared }, { behind: 0, crossings: 0, shared: 0 });
+  });
+
+  it('puts a couple who both have parents here with the family their children are named for, a chip at the other parents', () => {
+    const fam = [sim('Cordelia IV', { sur: 'Thebe' }), sim('Cordelia V', { sur: 'Thebe' }), sim('Ermelinda', { sur: 'Abrantes' }), sim('Sofia', { sur: 'Abrantes' }), sim('Thiago', { sur: 'Abrantes' }), sim('Leander', { sur: 'Thebe', age: 'Infant' })];
+    const e = [parent('Cordelia IV', 'Cordelia V'), parent('Ermelinda', 'Sofia'), parent('Ermelinda', 'Thiago'), wed('Cordelia V', 'Thiago'), parent('Cordelia V', 'Leander'), parent('Thiago', 'Leander')];
+    const { behind, crossings, shared, laid, links, data } = lineFaults(fam, e);
+    assert.equal(Math.abs(laid.Thiago!.x - laid['Cordelia V']!.x), 240, 'Thiago stands beside Cordelia V');
+    assert.deepEqual(links.guests.map((g) => [g.sim, g.parents]), [['Thiago', ['Ermelinda']]]);
+    const chip = links.families.find((f) => f.parents.includes('Ermelinda'))!.ghosts[0]!;
+    assert.equal(chip.target, 'Thiago');
+    assert.ok(Math.abs(chip.x - laid.Ermelinda!.x) < 600, 'the chip stands with Ermelinda’s children');
+    assert.deepEqual(data.jumps!.map((j) => [j.label, j.target]).sort(), [['Ermelinda Abrantes', 'Ermelinda'], ['Thiago Abrantes', 'Thiago']]);
+    assert.deepEqual({ behind, crossings, shared }, { behind: 0, crossings: 0, shared: 0 });
+  });
+
+  it('stands co-parents with no partner link side by side, and a sim between two partners', () => {
+    const fam = ['Ann', 'Bo', 'Cy', 'Ex', 'K1', 'K2', 'K3'].map((id) => sim(id, id.startsWith('K') ? { age: 'Child' } : {}));
+    // Ann's child with Bo (no partner link), then with her husband Cy; Cy's ex Ex has K3 with him.
+    const e = [parent('Ann', 'K1'), parent('Bo', 'K1'), wed('Ann', 'Cy'), parent('Ann', 'K2'), parent('Cy', 'K2'), wed('Cy', 'Ex', 'divorced'), parent('Cy', 'K3'), parent('Ex', 'K3')];
+    const { behind, crossings, shared, laid } = lineFaults(fam, e);
+    assert.equal(Math.abs(laid.Ann!.x - laid.Bo!.x), 240);
+    assert.equal(Math.abs(laid.Cy!.x - laid.Ex!.x), 240);
+    assert.equal(Math.abs(laid.Ann!.x - laid.Cy!.x), 240);
+    assert.deepEqual({ behind, crossings, shared }, { behind: 0, crossings: 0, shared: 0 });
+  });
+
+  it('draws no arrowheads and no household dashes by generation', () => {
+    const fam = [sim('A'), sim('B', { gid: 'W||Y' }), sim('C', { age: 'Child', gid: 'W||Z' })];
+    const { data } = lineFaults(fam, [wed('A', 'B'), parent('A', 'C'), parent('B', 'C')]);
+    assert.ok(data.blood.every((b) => !b.arrows && !b.cross));
+    assert.ok(data.unions.every((u) => !u.arrows && !u.cross));
+    assert.equal(data.unions.length, 1);
   });
 });

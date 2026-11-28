@@ -14,9 +14,11 @@ import {
   linkDash,
   otherLinkDots,
 } from '../lib/constants.ts';
+import { JUMP_H } from '../lib/genTreeLines.ts';
 import { sharedChromeValue } from '../lib/liveScene.ts';
+import { textWidth } from '../lib/textWidth.ts';
 import { ptsStr } from '../lib/utils.ts';
-import type { Arrow, BloodPath, BloodVert, SecretMark, UnionRender } from '../types/whiteboard.ts';
+import type { Arrow, BloodPath, BloodVert, GenJump, SecretMark, UnionRender } from '../types/whiteboard.ts';
 import { LockGlyph } from './LockGlyph.tsx';
 
 /**
@@ -240,6 +242,41 @@ function AddInfantPlus({
   );
 }
 
+/**
+ * Generation view: a chip naming a relative who stands elsewhere (a child
+ * beside their partner, in the partner's family; or a sim's parents), on
+ * the end of their line. Pressing it takes the view there.
+ */
+function JumpChip({ j, className, onJump }: { j: GenJump; className: string; onJump?: (id: string) => void }) {
+  const [x, y] = j.at;
+  const w = Math.round(textWidth(j.label, 11, 600)) + 38;
+  const ax = x + w / 2 - 19;
+  return (
+    <g
+      className={`${className} gen-jump`}
+      data-tip={j.tip}
+      role="button"
+      aria-label={`Go to ${j.label}`}
+      style={{ cursor: 'pointer' }}
+      onPointerDown={(e) => e.stopPropagation()}
+      onClick={() => onJump?.(j.target)}
+    >
+      <rect x={x - w / 2} y={y - JUMP_H / 2} width={w} height={JUMP_H} rx={JUMP_H / 2} fill="#fff" stroke={COL.blood} strokeWidth={1.2} />
+      <text x={x - w / 2 + 12} y={y + 4} fontSize={11} fontWeight={600} fill="#3b4757">
+        {j.label}
+      </text>
+      <path
+        d={`M${ax} ${y + 3.5} L${ax + 7} ${y - 3.5} M${ax + 2.5} ${y - 3.5} L${ax + 7} ${y - 3.5} L${ax + 7} ${y + 1}`}
+        fill="none"
+        stroke="#3b4757"
+        strokeWidth={1.5}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </g>
+  );
+}
+
 type Props = {
   blood: BloodPath[];
   /** Index of each `blood` path in the full routed list, when culled. */
@@ -256,6 +293,9 @@ type Props = {
     arrows?: Arrow[];
   }[];
   secrets?: SecretMark[];
+  /** Generation view: chips for relatives who stand elsewhere, and where pressing one goes. */
+  jumps?: GenJump[];
+  onJump?: (id: string) => void;
   endsById: ReadonlyMap<string, readonly [string, string]>;
   userEdgeIds: Set<string>;
   isSelLink: (ids: string[]) => boolean;
@@ -468,6 +508,8 @@ export const EdgeLayer = memo(function EdgeLayer({
   unions,
   customs,
   secrets,
+  jumps,
+  onJump,
   endsById,
   userEdgeIds,
   isSelLink,
@@ -629,6 +671,9 @@ export const EdgeLayer = memo(function EdgeLayer({
           </g>
         );
       })}
+      {jumps?.map((j) => (
+        <JumpChip key={j.key} j={j} className={linkClass(isSelLink(j.ids), j.ids, focusEdgeIds)} onJump={onJump} />
+      ))}
     </g>
   );
 });
