@@ -1,6 +1,11 @@
 {
  "entries": [
   {
+   "sha": "c2f2015",
+   "date": "2026-11-28",
+   "text": "The View menu is cleaner and half as tall: one-of-a-few choices side by side, on/off as switches, and it stays open while you change things. Boxes grey out by generation, where none are drawn."
+  },
+  {
    "sha": "2bb489b",
    "date": "2026-11-28",
    "text": "By generation, each family is a tree: couples side by side, one line to their children, and no line crossing another or running behind a card. A sim who married in keeps their own row, beside their partner; a chip names a relative who stands elsewhere and takes you there."
