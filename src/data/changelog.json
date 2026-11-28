@@ -1,6 +1,11 @@
 {
  "entries": [
   {
+   "sha": "6bf26da",
+   "date": "2026-11-28",
+   "text": "A new game's save keeps no game options until you change one in Game Options: the board now says so, instead of \"Lifespan unknown lifespan\", and counts a Normal lifespan meanwhile."
+  },
+  {
    "sha": "c75694a",
    "date": "2026-11-28",
    "text": "By the oldest known, where a family's line has to cross a married-in partner's long line, it hops over it, so every line can be followed."
