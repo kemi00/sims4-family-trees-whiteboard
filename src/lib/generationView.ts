@@ -13,14 +13,14 @@ export type GenMode = 'known' | 'living';
  * words, where it sits, how many sims it holds, where it ends, and the rule
  * over it (dashed between generations, solid over the grids after them).
  */
-export type GenRow = { gen: number; label: string; y: number; h: number; count: number; x2: number; rule: 'none' | 'dash' | 'solid' };
+export type GenRow = { gen: number; label: string; kind: 'gen' | 'alone' | 'pets'; y: number; h: number; count: number; x2: number; rule: 'none' | 'dash' | 'solid' };
 
 /**
  * The column the rows' names stand in by generation, on the screen's left
  * edge: the cards start after it and pass under it as the board pans.
  */
 export function genRailWidth(stageWidth: number): number {
-  return stageWidth < 640 ? 104 : 132;
+  return stageWidth < 640 ? 110 : 132;
 }
 
 /** Whether the column shows at zoom `k`: the rows have room for a line of words (else it hides, the cards too small to name). */
@@ -29,9 +29,10 @@ export function genRailShown(k: number): boolean {
 }
 
 /** A row's name in the column, line by line, and in one short line for when the rows are close. */
-export function genRailLines(row: Pick<GenRow, 'gen' | 'label'>): { lines: string[]; short: string } {
-  if (row.label === 'Pets') return { lines: ['Pets'], short: 'Pets' };
-  if (row.label.startsWith('Gen 1, no family')) return { lines: ['No family', 'on the board'], short: 'No family' };
+export function genRailLines(row: Pick<GenRow, 'gen' | 'kind'>): { lines: string[]; short: string } {
+  if (row.kind === 'pets') return { lines: ['Pets'], short: 'Pets' };
+  // Sims with no relative on the board: each a family of one, Gen 1 by their own line.
+  if (row.kind === 'alone') return { lines: ['Gen 1,', 'families of one'], short: 'Families of one' };
   if (row.gen >= 1) return { lines: [`Gen ${row.gen}`], short: `Gen ${row.gen}` };
   if (row.gen === 0) return { lines: ['Before Gen 1'], short: 'Before Gen 1' };
   return { lines: [`${1 - row.gen} generations`, 'before Gen 1'], short: `${1 - row.gen} before Gen 1` };
@@ -815,7 +816,7 @@ export function generationLayout(
     placed.push({ ...byId.get(id)!, x: Math.round(c * STEP_X), y: yOf.get(g)!, ox: 0, oy: 0 });
   }
   const right = Math.round(cursor * STEP_X) + 80;
-  bands.forEach((g, i) => rows.push({ gen: g, label: genLabel(g), y: yOf.get(g)!, h: CARD_H, count: count.get(g) ?? 0, x2: right, rule: i ? 'dash' : 'none' }));
+  bands.forEach((g, i) => rows.push({ gen: g, label: genLabel(g), kind: 'gen', y: yOf.get(g)!, h: CARD_H, count: count.get(g) ?? 0, x2: right, rule: i ? 'dash' : 'none' }));
   let top = bands.length * stepY;
 
   // A chip for each child who stands elsewhere, in the place they would take under these parents.
@@ -832,7 +833,7 @@ export function generationLayout(
     }));
 
   // A grid for the rest: sims with no family on the board, then pets.
-  const grid = (list: readonly SimNode[], g: number, label: string) => {
+  const grid = (list: readonly SimNode[], g: number, label: string, kind: GenRow['kind']) => {
     if (!list.length) return;
     top += GRID_GAP;
     const lineH = CARD_H + GRID_ROW_GAP;
@@ -841,12 +842,12 @@ export function generationLayout(
       .sort((a, b) => a.x - b.x || a.y - b.y)
       .forEach((n, i) => placed.push({ ...n, x: (i % GRID_PER_LINE) * STEP_X, y: top + Math.floor(i / GRID_PER_LINE) * lineH, ox: 0, oy: 0 }));
     const lines = Math.ceil(list.length / GRID_PER_LINE);
-    rows.push({ gen: g, label, y: top, h: lines * lineH - GRID_ROW_GAP, count: list.length, x2: Math.min(list.length, GRID_PER_LINE) * STEP_X - COL_GAP + 80, rule: rows.length ? 'solid' : 'none' });
+    rows.push({ gen: g, label, kind, y: top, h: lines * lineH - GRID_ROW_GAP, count: list.length, x2: Math.min(list.length, GRID_PER_LINE) * STEP_X - COL_GAP + 80, rule: rows.length ? 'solid' : 'none' });
     top += lines * lineH - GRID_ROW_GAP + GEN_ROW_GAP;
   };
-  // With no parents, children or partners on the board, they are Gen 1 in both counts.
-  grid(alone, 1, 'Gen 1, no family on the board');
-  grid(pets, Infinity, 'Pets');
+  // With no parents, children or partners on the board, each is a family of one: Gen 1 in both counts.
+  grid(alone, 1, 'Gen 1, families of one', 'alone');
+  grid(pets, Infinity, 'Pets', 'pets');
   // Sims left out (another family) keep their board places; the view hides them.
   if (only) for (const n of nodes) if (!only.has(n.id) || n.species) placed.push(n);
   const { groups: _groups, ...rest } = links;

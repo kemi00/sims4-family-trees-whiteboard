@@ -2086,7 +2086,7 @@ export function WhiteboardStage({ wb, svgRef, stageRef, tipsReady, onOpenSave, o
               {wb.boardExporting &&
                 wb.genRows.map((r) => (
                   <text key={`name${r.y}`} x={-60} y={r.y + 62} textAnchor="end" fontSize={48} fontWeight={800} fill="#3b4757">
-                    {`${r.label} · ${r.count} ${r.count === 1 ? (r.label === 'Pets' ? 'pet' : 'sim') : r.label === 'Pets' ? 'pets' : 'sims'}`}
+                    {`${r.label} · ${r.count} ${r.count === 1 ? (r.kind === 'pets' ? 'pet' : 'sim') : r.kind === 'pets' ? 'pets' : 'sims'}`}
                   </text>
                 ))}
             </g>
@@ -2336,7 +2336,7 @@ export function WhiteboardStage({ wb, svgRef, stageRef, tipsReady, onOpenSave, o
             )}
             {wb.genRows.map((r) => {
               const { lines, short } = genRailLines(r);
-              const pets = r.label === 'Pets';
+              const pets = r.kind === 'pets';
               const count = `${r.count} ${r.count === 1 ? (pets ? 'pet' : 'sim') : pets ? 'pets' : 'sims'}`;
               return (
                 <g key={`rail${r.y}`} data-y={r.y} data-h={r.h} data-bh={lines.length * 18 + 18}>
@@ -2472,7 +2472,7 @@ export function WhiteboardStage({ wb, svgRef, stageRef, tipsReady, onOpenSave, o
           id={wb.genFamily.id}
           ids={wb.genFamily.ids}
           byid={wb.byid}
-          generations={(wb.genRows ?? []).filter((r) => r.label !== 'Pets').length}
+          generations={(wb.genRows ?? []).filter((r) => r.kind === 'gen').length}
           onShowAll={() => {
             const r = svgRef.current?.getBoundingClientRect();
             wb.frameSims(wb.genFamily?.ids ?? [], r?.width ?? 800, r?.height ?? 600);

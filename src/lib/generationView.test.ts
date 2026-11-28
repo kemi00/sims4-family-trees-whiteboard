@@ -127,7 +127,7 @@ describe('generations', () => {
     assert.ok(at.get('D')!.x > at.get('B')!.x);
     assert.equal(at.get('D')!.y, at.get('A')!.y);
     assert.equal(at.get('E')!.y, at.get('C')!.y);
-    assert.deepEqual(rows.map((r) => `${r.label} ${r.count}`), ['Gen 1 3', 'Gen 2 2', 'Gen 1, no family on the board 1']);
+    assert.deepEqual(rows.map((r) => `${r.label} ${r.count}`), ['Gen 1 3', 'Gen 2 2', 'Gen 1, families of one 1']);
     assert.ok(at.get('Lone')!.y > at.get('E')!.y);
   });
 
@@ -218,10 +218,10 @@ describe('generations', () => {
   });
 
   it('names each row for the column on the left, in full and short, and hides it when rows are too close', () => {
-    assert.deepEqual(genRailLines({ gen: 2, label: 'Gen 2' }), { lines: ['Gen 2'], short: 'Gen 2' });
-    assert.deepEqual(genRailLines({ gen: 0, label: 'Before Gen 1' }).lines, ['Before Gen 1']);
-    assert.deepEqual(genRailLines({ gen: -3, label: '4 generations before Gen 1' }), { lines: ['4 generations', 'before Gen 1'], short: '4 before Gen 1' });
-    assert.deepEqual(genRailLines({ gen: 1, label: 'Gen 1, no family on the board' }).lines, ['No family', 'on the board']);
+    assert.deepEqual(genRailLines({ gen: 2, kind: 'gen' }), { lines: ['Gen 2'], short: 'Gen 2' });
+    assert.deepEqual(genRailLines({ gen: 0, kind: 'gen' }).lines, ['Before Gen 1']);
+    assert.deepEqual(genRailLines({ gen: -3, kind: 'gen' }), { lines: ['4 generations', 'before Gen 1'], short: '4 before Gen 1' });
+    assert.deepEqual(genRailLines({ gen: 1, kind: 'alone' }).lines, ['Gen 1,', 'families of one']);
     const { rows } = generationLayout([sim('A'), sim('B', { age: 'Child' })], [parent('A', 'B')], 'known');
     assert.ok(rows.every((r) => r.h === 100));
     assert.ok(genRailShown(0.5) && !genRailShown(0.05));
