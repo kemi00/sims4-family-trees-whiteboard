@@ -18,7 +18,7 @@ import {
 } from 'react';
 import { AGES, DECEASED_STATE, DYNASTY_ROLES, GENDERS, GHOST_STATE, LIFE_STATES, OCC, PLAYABILITY, hasDied } from '../lib/constants.ts';
 import { useCompactChrome } from '../hooks/useCompactChrome.ts';
-import { BookOpenText, CaretDown, Copy, DotsThreeVertical, Info, Rows, Trash } from '../icons.ts';
+import { BookOpenText, CaretDown, Copy, DotsThreeVertical, House, Info, Rows, Trash } from '../icons.ts';
 import { useLightDismiss } from '../hooks/useLightDismiss.ts';
 import { useGameNames } from '../hooks/useGameNames.ts';
 import { GameIcon, SimLife } from './SimLife.tsx';
@@ -380,7 +380,7 @@ type Props = {
   onFamilyByGeneration?: () => void;
   /** When this sim reaches a life stage, in words: "Adult in 13 days of playing the Goth household". */
   whenOf?: (stage: string) => string | null;
-  /** Their household's money, for the Lives in card: "§45,500 in funds". */
+  /** Their household's money, in the household menu: "§45,500 in funds". */
   funds?: string;
   /** The board's calendar years: birth and death years show, and can be typed. */
   calendar?: PlannerCalendar | null;
@@ -493,6 +493,8 @@ export function SimEditor({
   const [oplay, setOplay] = useState(n.oplay || 'Resident');
   const [nick, setNick] = useState(n.nick ?? '');
   const [bio, setBio] = useState(n.bio ?? '');
+  /** An empty bio folds into an Add a bio link until asked for. */
+  const [bioOpen, setBioOpen] = useState(false);
   const [titles, setTitles] = useState<SimTitle[]>(n.titles ?? []);
   const [markerIds, setMarkerIds] = useState<string[]>(n.markers ?? []);
   const [deathCause, setDeathCause] = useState(n.deathCause ?? '');
@@ -1055,6 +1057,11 @@ export function SimEditor({
     // Again once the game's names are in, so the Life tab is measured too.
   }, [editorRef, compact, gameNames.names]);
 
+  // The move forms open at the body's top: brought into view from any tab.
+  useEffect(() => {
+    if (moveMode === 'sim' || moveMode === 'world') editorRef.current?.querySelector<HTMLElement>('.ed__body')?.scrollTo({ top: 0 });
+  }, [moveMode, editorRef]);
+
   useEffect(() => {
     onLayout();
   }, [
@@ -1134,7 +1141,7 @@ export function SimEditor({
     return (life.next ? whenOf?.(life.next) : null) ?? lifeSummary(life);
   })();
 
-  /** Where they live, for the Lives in card: "Goth household", then "Pendula View, Willow Creek". */
+  /** Where they live, in the header: "Goth household", then "Pendula View, Willow Creek". */
   const homeTitle = isUnhousedGid(n.gid)
     ? n.hh || 'Unhoused sims'
     : needsHome(n.gid)
@@ -1410,6 +1417,46 @@ export function SimEditor({
             name to show it on the card.
           </div>
         )}
+        {/* Where they live, on every tab: it opens Move and the household's plan. */}
+        <button
+          type="button"
+          className="edhomeline"
+          aria-expanded={moveMode !== null}
+          aria-controls="edMoveMenu edMoveArea"
+          onClick={() => setMoveMode(moveMode ? null : 'menu')}
+        >
+          <House aria-hidden="true" />
+          <span className="edhomeline__text">
+            <b>{homeTitle}</b>
+            {homePlace && <span>{homePlace}</span>}
+          </span>
+          <CaretDown weight="bold" className="edhomeline__caret" aria-hidden="true" />
+        </button>
+        {moveMode === 'menu' && (
+          <div id="edMoveMenu" className="edmoves">
+            {funds && <p className="edmoves__funds">{funds}</p>}
+            <button type="button" className="edmoves__go" onClick={() => setMoveMode('sim')}>
+              {`Move ${n.first || (isPet ? 'this pet' : 'this sim')} to another household`}
+            </button>
+            {movableHome && (
+              <button type="button" className="edmoves__go" onClick={() => setMoveMode('world')}>
+                {`Move ${theHousehold(n.hh)} to another world`}
+              </button>
+            )}
+            {n.hh && !isUnhousedGid(n.gid) && (
+              <button
+                type="button"
+                className="edmoves__go"
+                onClick={() => {
+                  setMoveMode(null);
+                  onOpenPlan();
+                }}
+              >
+                {planLink}
+              </button>
+            )}
+          </div>
+        )}
         <div className="edtabs" role="tablist" aria-label="Sections">
           {tabs.map((t) => (
             <button
@@ -1434,7 +1481,49 @@ export function SimEditor({
       </div>
 
       <div className="ed__body">
-        {/* Hidden panels stay mounted, so a half-filled move form survives a look at another tab. */}
+        <div id="edMoveArea" className="edmovearea">
+          {moveOpen && (
+            <div id="edMove">
+              <HouseholdMoveForm
+                idPrefix="edMove"
+                worlds={worlds}
+                groups={groups}
+                nodes={nodes}
+                lotCatalog={lotCatalog}
+                initialWorld={n.oworld || n.world || worlds[0]?.name || ''}
+                exclude={n.gid}
+                submitLabel={`Move ${n.first || 'this sim'} here`}
+                suggestedName={n.sur}
+                onMove={onMove}
+                {...(movableHome
+                  ? {
+                      home: {
+                        hh: n.hh,
+                        world: n.world,
+                        others: nodes.filter((x) => x.gid === n.gid && x.id !== n.id).length,
+                      },
+                      who: n.first || 'this sim',
+                      onMoveHousehold,
+                    }
+                  : {})}
+              />
+            </div>
+          )}
+          {movableHome && worldOpen && (
+            <div id="edWorld">
+              <WorldMoveForm
+                idPrefix="edWorld"
+                group={{ gid: n.gid, hh: n.hh, world: n.world }}
+                worlds={worlds}
+                groups={groups}
+                nodes={nodes}
+                lotCatalog={lotCatalog}
+                onMove={onMoveHousehold}
+              />
+            </div>
+          )}
+        </div>
+      {/* Hidden panels stay mounted, so a half-filled move form survives a look at another tab. */}
         <div role="tabpanel" id="edPanel-sim" aria-labelledby="edTab-sim" hidden={tab !== 'sim'}>
           {planned && (
             <>
@@ -1756,99 +1845,25 @@ export function SimEditor({
             />
           )}
           {!isPet && !PARKED.markers && <SimMarkers defs={markerDefs} picked={markerIds} onPick={setMarkerIds} onDefs={onSetMarkers} />}
-          {!isPet && (
-            <>
-              <label htmlFor="edBio">Bio</label>
-              <textarea
-                id="edBio"
-                className="edbio"
-                rows={3}
-                value={bio}
-                placeholder="Their story, quirks, fun facts. Kept on your board only."
-                onChange={(e) => setBio(e.target.value)}
-              />
-            </>
-          )}
-          <div className="edlabel">
-            <span className="edlabel__text" id="edHomeHead">
-              Lives in
-            </span>
-          </div>
-          <div className="edhome" role="group" aria-labelledby="edHomeHead">
-            <span className="edhome__text">
-              <b>{homeTitle}</b>
-              {homePlace && <span>{homePlace}</span>}
-              {funds && <span className="edhome__funds">{funds}</span>}
-            </span>
-            {/* One Move for both: this sim to a household, or the household to a world. */}
-            <button
-              type="button"
-              className="edhome__move"
-              aria-expanded={moveMode !== null}
-              aria-controls="edMoveArea"
-              onClick={() => setMoveMode(moveMode ? null : movableHome ? 'menu' : 'sim')}
-            >
-              <span>Move</span>
-              <CaretDown weight="bold" aria-hidden="true" />
-            </button>
-          </div>
-          <div id="edMoveArea">
-            {moveMode === 'menu' && (
-              <div className="edmoves">
-                <button type="button" className="edmoves__go" onClick={() => setMoveMode('sim')}>
-                  {`Move ${n.first || (isPet ? 'this pet' : 'this sim')} to another household`}
-                </button>
-                <button type="button" className="edmoves__go" onClick={() => setMoveMode('world')}>
-                  {`Move ${theHousehold(n.hh)} to another world`}
-                </button>
-              </div>
-            )}
-            {moveOpen && (
-              <div id="edMove">
-                <HouseholdMoveForm
-                  idPrefix="edMove"
-                  worlds={worlds}
-                  groups={groups}
-                  nodes={nodes}
-                  lotCatalog={lotCatalog}
-                  initialWorld={n.oworld || n.world || worlds[0]?.name || ''}
-                  exclude={n.gid}
-                  submitLabel={`Move ${n.first || 'this sim'} here`}
-                  suggestedName={n.sur}
-                  onMove={onMove}
-                  {...(movableHome
-                    ? {
-                        home: {
-                          hh: n.hh,
-                          world: n.world,
-                          others: nodes.filter((x) => x.gid === n.gid && x.id !== n.id).length,
-                        },
-                        who: n.first || 'this sim',
-                        onMoveHousehold,
-                      }
-                    : {})}
+          {!isPet &&
+            (bio || bioOpen ? (
+              <>
+                <label htmlFor="edBio">Bio</label>
+                <textarea
+                  id="edBio"
+                  className="edbio"
+                  rows={3}
+                  value={bio}
+                  autoFocus={bioOpen && !bio}
+                  placeholder="Their story, quirks, fun facts. Kept on your board only."
+                  onChange={(e) => setBio(e.target.value)}
                 />
-              </div>
-            )}
-            {movableHome && worldOpen && (
-              <div id="edWorld">
-                <WorldMoveForm
-                  idPrefix="edWorld"
-                  group={{ gid: n.gid, hh: n.hh, world: n.world }}
-                  worlds={worlds}
-                  groups={groups}
-                  nodes={nodes}
-                  lotCatalog={lotCatalog}
-                  onMove={onMoveHousehold}
-                />
-              </div>
-            )}
-          </div>
-          {n.hh && !isUnhousedGid(n.gid) && (
-            <button type="button" className="edlink edlink--plan" onClick={onOpenPlan}>
-              {planLink}
-            </button>
-          )}
+              </>
+            ) : (
+              <button type="button" className="edlink edlink--bio" onClick={() => setBioOpen(true)}>
+                Add a bio
+              </button>
+            ))}
           {planned && (
             <>
               <button
