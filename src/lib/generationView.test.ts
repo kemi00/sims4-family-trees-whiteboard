@@ -185,15 +185,41 @@ describe('generations', () => {
     assert.deepEqual({ behind, crossings, shared }, { behind: 0, crossings: 0, shared: 0 });
   });
 
-  it('puts a couple who both have parents here with the family their children are named for, a chip at the other parents', () => {
-    const fam = [sim('Cordelia IV', { sur: 'Thebe' }), sim('Cordelia V', { sur: 'Thebe' }), sim('Ermelinda', { sur: 'Abrantes' }), sim('Sofia', { sur: 'Abrantes' }), sim('Thiago', { sur: 'Abrantes' }), sim('Leander', { sur: 'Thebe', age: 'Infant' })];
-    const e = [parent('Cordelia IV', 'Cordelia V'), parent('Ermelinda', 'Sofia'), parent('Ermelinda', 'Thiago'), wed('Cordelia V', 'Thiago'), parent('Cordelia V', 'Leander'), parent('Thiago', 'Leander')];
+  it('stands the parents of a sim who married in right over them, their line dropping straight in', () => {
+    // Eric's mother Vivian; Alice's father Dennis; Eric and Alice married, their child named Lewis.
+    const fam = [sim('Vivian', { sur: 'Lewis', age: 'Elder' }), sim('Eric', { sur: 'Lewis' }), sim('Dennis', { sur: 'Kim', age: 'Elder' }), sim('Alice', { sur: 'Kim' }), sim('Olivia', { sur: 'Lewis', age: 'Child' })];
+    const e = [parent('Vivian', 'Eric'), parent('Dennis', 'Alice'), wed('Eric', 'Alice'), parent('Eric', 'Olivia'), parent('Alice', 'Olivia')];
+    const { behind, crossings, shared, laid, links, data } = lineFaults(fam, e);
+    assert.equal(Math.abs(laid.Alice!.x - laid.Eric!.x), 240, 'Alice beside Eric');
+    assert.equal(laid.Dennis!.x, laid.Alice!.x, 'Dennis right over Alice');
+    assert.ok(laid.Dennis!.y < laid.Alice!.y);
+    assert.deepEqual(links.guests, []);
+    assert.equal(data.jumps, undefined, 'no chips');
+    assert.deepEqual(links.families.find((f) => f.parents.includes('Dennis'))!.kids, ['Alice']);
+    assert.deepEqual({ behind, crossings, shared }, { behind: 0, crossings: 0, shared: 0 });
+  });
+
+  it('keeps the chips where the parents’ family can’t stand over them without taking another family’s place', () => {
+    // Thiago's sister Sofia would stand over the bar to Cordelia V's and Thiago's three children.
+    const fam = [
+      sim('Cordelia IV', { sur: 'Thebe' }),
+      sim('Cordelia V', { sur: 'Thebe' }),
+      sim('Ermelinda', { sur: 'Abrantes' }),
+      sim('Sofia', { sur: 'Abrantes' }),
+      sim('Thiago', { sur: 'Abrantes' }),
+      ...['K1', 'K2', 'K3'].map((id) => sim(id, { sur: 'Thebe', age: 'Child' })),
+    ];
+    const e = [
+      parent('Cordelia IV', 'Cordelia V'),
+      parent('Ermelinda', 'Sofia'),
+      parent('Ermelinda', 'Thiago'),
+      wed('Cordelia V', 'Thiago'),
+      ...['K1', 'K2', 'K3'].flatMap((k) => [parent('Cordelia V', k), parent('Thiago', k)]),
+    ];
     const { behind, crossings, shared, laid, links, data } = lineFaults(fam, e);
     assert.equal(Math.abs(laid.Thiago!.x - laid['Cordelia V']!.x), 240, 'Thiago stands beside Cordelia V');
     assert.deepEqual(links.guests.map((g) => [g.sim, g.parents]), [['Thiago', ['Ermelinda']]]);
-    const chip = links.families.find((f) => f.parents.includes('Ermelinda'))!.ghosts[0]!;
-    assert.equal(chip.target, 'Thiago');
-    assert.ok(Math.abs(chip.x - laid.Ermelinda!.x) < 600, 'the chip stands with Ermelinda’s children');
+    assert.equal(links.families.find((f) => f.parents.includes('Ermelinda'))!.ghosts[0]!.target, 'Thiago');
     assert.deepEqual(data.jumps!.map((j) => [j.label, j.target]).sort(), [['Ermelinda Abrantes', 'Ermelinda'], ['Thiago Abrantes', 'Thiago']]);
     assert.deepEqual({ behind, crossings, shared }, { behind: 0, crossings: 0, shared: 0 });
   });

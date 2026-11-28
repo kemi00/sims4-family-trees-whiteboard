@@ -297,7 +297,13 @@ function layTrees(
   sims: readonly SimNode[],
   edges: readonly Edge[],
   gen: Map<string, number>,
-): { shapes: { shape: Shape; size: number; ids: string[] }[]; links: Omit<GenLinks, 'families'> & { groups: Group[] }; ghosts: Map<string, GhostSpec> } {
+): {
+  shapes: { shape: Shape; size: number; ids: string[] }[];
+  links: Omit<GenLinks, 'families'> & { groups: Group[] };
+  ghosts: Map<string, GhostSpec>;
+  /** Places kept for a sim whose parents' family now stands over them: their line drops straight in. */
+  grafted: Set<string>;
+} {
   const byId = new Map(sims.map((n) => [n.id, n]));
   const ids = new Set(byId.keys());
   const parents = new Map<string, string[]>();
@@ -481,12 +487,15 @@ function layTrees(
     groupFor(from).entries.push({ ghost: key, who: kid, row });
   };
   const guests: GenLinks['guests'] = [];
+  /** A sim who stands with their partner's family: the places their parents keep for them. */
+  const guestGhosts = new Map<string, string[]>();
   for (const kid of order) {
     const pp = ps(kid);
     if (!pp.length) continue;
     const sets = split(kid, pp);
     if (attach.has(kid)) {
       for (const s of sets) addGhost(kid, s);
+      guestGhosts.set(kid, sets.map((s) => `ghost:${kid}:${s.join('|')}`));
       guests.push({ sim: kid, parents: pp, edgeIds: edgesTo(kid, pp) });
       continue;
     }
@@ -498,8 +507,15 @@ function layTrees(
     const u = unitOf.get(g.parents[0]!)!;
     groupsOf.set(u, [...(groupsOf.get(u) ?? []), g]);
   }
+  // The place kept for a sim who stands with their partner goes on the side away from that partner,
+  // so their parents' family can stand over them with the siblings outward (see the grafting below).
+  const awaySide = (e: Entry): number => {
+    if (!e.ghost || !guestGhosts.get(e.who)?.includes(e.ghost)) return 0;
+    const partner = attach.get(e.who);
+    return partner && memberOf.get(e.who)!.off < memberOf.get(partner)!.off ? 1 : -1;
+  };
   for (const list of groupsOf.values()) {
-    for (const g of list) g.entries.sort((a, b) => ageRank(a.who) - ageRank(b.who) || boardOrder(a.who, b.who));
+    for (const g of list) g.entries.sort((a, b) => awaySide(a) - awaySide(b) || ageRank(a.who) - ageRank(b.who) || boardOrder(a.who, b.who));
   }
 
   // Laying a unit and everyone below it.
@@ -723,6 +739,38 @@ function layTrees(
     shapes.push({ shape, size: shape.col.size, ids: [...shape.col.keys()] });
   }
 
+  // A sim who stands with their partner's family: their parents' family stands right over them, its
+  // place for them on them, wherever that takes nothing another line or card already has. Their line
+  // then drops straight in, with no chip. Where it would, the chips stay.
+  const grafted = new Set<string>();
+  for (const [sim, keys] of guestGhosts) {
+    for (const key of keys) {
+      const hi = shapes.findIndex((t) => t.shape.col.has(sim));
+      const pi = shapes.findIndex((t) => t.shape.ghosts.some((x) => x.key === key));
+      if (hi < 0 || pi < 0 || hi === pi || ghosts.get(key)!.row !== gen.get(sim)) continue;
+      const host = shapes[hi]!.shape;
+      const theirs = shapes[pi]!.shape;
+      const at = theirs.ghosts.find((x) => x.key === key)!.col;
+      const row = ghosts.get(key)!.row;
+      const rest: Shape = {
+        ...theirs,
+        rows: new Map([...theirs.rows].map(([r, sp]) => [r, r === row ? sp.filter(([l, rr]) => Math.abs(l - at) > EPS || Math.abs(rr - at - 1) > EPS) : sp])),
+        ghosts: theirs.ghosts.filter((x) => x.key !== key),
+      };
+      const dx = host.col.get(sim)! - at;
+      if (overlaps(rest, host, dx)) continue;
+      mergeInto(host, moved(rest, dx));
+      shapes[hi] = { shape: host, size: host.col.size, ids: [...host.col.keys()] };
+      shapes.splice(pi, 1);
+      grafted.add(key);
+    }
+  }
+  // Their chip names only the parents whose family could not stand over them.
+  const chipped = guests.flatMap((g) => {
+    const left = (guestGhosts.get(g.sim) ?? []).filter((k) => !grafted.has(k)).flatMap((k) => ghosts.get(k)!.parents);
+    return left.length ? [{ sim: g.sim, parents: left, edgeIds: edgesTo(g.sim, left) }] : [];
+  });
+
   const drawn = new Set<string>();
   for (const c of couples) for (const id of c.edgeIds) drawn.add(id);
   for (const g of groupBy.values()) for (const e of g.entries) {
@@ -730,7 +778,7 @@ function layTrees(
     else for (const id of ghosts.get(e.ghost!)!.edgeIds) drawn.add(id);
   }
   for (const s of siblings) for (const id of s.edgeIds) drawn.add(id);
-  return { shapes, links: { couples, siblings, guests, drawn, groups: [...groupBy.values()] }, ghosts };
+  return { shapes, links: { couples, siblings, guests: chipped, drawn, groups: [...groupBy.values()] }, ghosts, grafted };
 }
 
 /**
@@ -759,7 +807,7 @@ export function generationLayout(
   const inTrees = laid.filter((n) => only || fams[famOf.get(n.id)!]!.length > 1);
   const alone = only ? [] : fams.filter((f) => f.length === 1).map((f) => byId.get(f[0]!)!);
 
-  const { shapes, links, ghosts } = layTrees(inTrees, edges, gen);
+  const { shapes, links, ghosts, grafted } = layTrees(inTrees, edges, gen);
   // Families biggest first; within one, the biggest tree, then each tree beside the ones it is joined to.
   const famSize = (i: number) => fams[i]!.length;
   const treeOf = new Map<string, number>();
@@ -824,7 +872,9 @@ export function generationLayout(
     .filter((g) => g.entries.length)
     .map((g) => ({
       parents: g.parents,
-      kids: g.entries.flatMap((e) => (e.kid && col.has(e.kid) ? [e.kid] : [])),
+      kids: g.entries.flatMap((e) =>
+        e.kid && col.has(e.kid) ? [e.kid] : e.ghost && grafted.has(e.ghost) && col.has(ghosts.get(e.ghost)!.target) ? [ghosts.get(e.ghost)!.target] : [],
+      ),
       ghosts: g.entries.flatMap((e): GenGhost[] => {
         if (!e.ghost || !ghostCol.has(e.ghost)) return [];
         const spec = ghosts.get(e.ghost)!;
