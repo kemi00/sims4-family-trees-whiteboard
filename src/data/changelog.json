@@ -1,6 +1,11 @@
 {
  "entries": [
   {
+   "sha": "4690a57",
+   "date": "2026-11-29",
+   "text": "Planning noble titles and adding titles of your own are parked for now: the board shows the noble titles your game gives, as the game names them. Nothing you added is lost."
+  },
+  {
    "sha": "048b169",
    "date": "2026-11-29",
    "text": "Click a popup to bring it to the front: the sim editor over a highlight's list, and back again. Clicking the list no longer closes the editor."
