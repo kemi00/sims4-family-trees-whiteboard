@@ -43,11 +43,10 @@ describe('the key’s marks', () => {
     );
   });
 
-  it('explains a faded line only when parent and child both passed away, and a chip when one shows', () => {
+  it('explains a faded line only when parent and child both passed away', () => {
     const nodes = [sim('gran', { state: 'Deceased' }), sim('mum', { state: 'Deceased' }), sim('kid')];
     const one = (a: string, b: string): Edge => ({ id: `${a}>${b}`, a, b, type: 'parent' });
     assert.ok(!keyMarks({ nodes, edges: [one('mum', 'kid')], ...none }).has('pastLine'));
     assert.ok(keyMarks({ nodes, edges: [one('gran', 'mum')], ...none }).has('pastLine'));
-    assert.ok(keyMarks({ nodes, edges: [], ...none, jumps: true }).has('jump'));
   });
 });

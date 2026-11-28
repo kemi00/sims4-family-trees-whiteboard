@@ -898,29 +898,12 @@ export interface CustomRender {
   arrows?: Arrow[];
 }
 
-/**
- * A chip in the generation view for a relative who stands elsewhere (a child
- * who stands beside their partner, in the partner's family, or their
- * parents): its middle, its words, who it takes you to, the links it stands
- * for, and its tip.
- */
-export interface GenJump {
-  key: string;
-  at: Point;
-  label: string;
-  target: string;
-  ids: string[];
-  tip: string;
-}
-
 export interface EdgeRenderData {
   blood: BloodPath[];
   unions: UnionRender[];
   customs: CustomRender[];
   /** Secret-parent badges. Absent when there are none. */
   secrets?: SecretMark[];
-  /** Generation view: chips for relatives who stand elsewhere. */
-  jumps?: GenJump[];
   rects: Rect[];
 }
 

@@ -861,7 +861,6 @@ export function WhiteboardStage({ wb, svgRef, stageRef, tipsReady, onOpenSave, o
       secrets: ed.secrets?.filter(
         (m) => pathInCull([m.at], cullWin) || carried(bloodEnds(m.ids)),
       ),
-      jumps: ed.jumps?.filter((j) => pathInCull([j.at], cullWin)),
     };
   }, [wb.edgeData, cullWin, dragUnit, edgeEndsById]);
   const { worldById, gidById } = useMemo(() => {
@@ -1696,9 +1695,8 @@ export function WhiteboardStage({ wb, svgRef, stageRef, tipsReady, onOpenSave, o
         offPlan: wb.offPlan.sims.size > 0 || wb.offPlan.edges.size > 0,
         closing: [...wb.planTally.values()].some((t) => !!t.closing),
         householdWarn: wb.show.groups && (wb.overLimit.size > 0 || wb.visibleNodes.some((n) => needsHome(n.gid))),
-        jumps: !!wb.edgeData.jumps?.length,
       }),
-    [wb.visibleNodes, wb.shownEdges, wb.show.groups, wb.freeLots, wb.offPlan, wb.planTally, wb.overLimit, wb.edgeData.jumps],
+    [wb.visibleNodes, wb.shownEdges, wb.show.groups, wb.freeLots, wb.offPlan, wb.planTally, wb.overLimit],
   );
 
   // The board's markers some sim on it carries: the Key explains those.
@@ -2126,8 +2124,6 @@ export function WhiteboardStage({ wb, svgRef, stageRef, tipsReady, onOpenSave, o
             unions={mountedEdges.unions}
             customs={mountedEdges.customs}
             secrets={mountedEdges.secrets}
-            jumps={mountedEdges.jumps}
-            onJump={pickSim}
             endsById={edgeEndsById}
             worldById={worldById}
             gidById={gidById}

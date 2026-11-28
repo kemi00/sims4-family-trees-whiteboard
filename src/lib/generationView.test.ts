@@ -193,14 +193,14 @@ describe('generations', () => {
     assert.equal(Math.abs(laid.Alice!.x - laid.Eric!.x), 240, 'Alice beside Eric');
     assert.equal(laid.Dennis!.x, laid.Alice!.x, 'Dennis right over Alice');
     assert.ok(laid.Dennis!.y < laid.Alice!.y);
-    assert.deepEqual(links.guests, []);
-    assert.equal(data.jumps, undefined, 'no chips');
     assert.deepEqual(links.families.find((f) => f.parents.includes('Dennis'))!.kids, ['Alice']);
+    assert.ok(links.drawn.has('Dennis>Alice'), 'Dennis’s line is the tree’s own');
+    assert.equal(data.blood.filter((b) => b.ids.includes('Dennis>Alice')).length > 0, true);
     assert.deepEqual({ behind, crossings, shared }, { behind: 0, crossings: 0, shared: 0 });
   });
 
-  it('keeps the chips where the parents’ family can’t stand over them without taking another family’s place', () => {
-    // Thiago's sister Sofia would stand over the bar to Cordelia V's and Thiago's three children.
+  it('moves the parents’ family out where it can’t stand right over them, its line reaching over through empty room', () => {
+    // Thiago's sister Sofia can't stand over the bar to Cordelia V's and Thiago's three children: the Abrantes move out.
     const fam = [
       sim('Cordelia IV', { sur: 'Thebe' }),
       sim('Cordelia V', { sur: 'Thebe' }),
@@ -216,11 +216,38 @@ describe('generations', () => {
       wed('Cordelia V', 'Thiago'),
       ...['K1', 'K2', 'K3'].flatMap((k) => [parent('Cordelia V', k), parent('Thiago', k)]),
     ];
-    const { behind, crossings, shared, laid, links, data } = lineFaults(fam, e);
+    const { behind, crossings, shared, laid, links } = lineFaults(fam, e);
     assert.equal(Math.abs(laid.Thiago!.x - laid['Cordelia V']!.x), 240, 'Thiago stands beside Cordelia V');
-    assert.deepEqual(links.guests.map((g) => [g.sim, g.parents]), [['Thiago', ['Ermelinda']]]);
-    assert.equal(links.families.find((f) => f.parents.includes('Ermelinda'))!.ghosts[0]!.target, 'Thiago');
-    assert.deepEqual(data.jumps!.map((j) => [j.label, j.target]).sort(), [['Ermelinda Abrantes', 'Ermelinda'], ['Thiago Abrantes', 'Thiago']]);
+    assert.deepEqual(links.families.find((f) => f.parents.includes('Ermelinda'))!.kids.sort(), ['Sofia', 'Thiago']);
+    assert.ok(laid.Sofia!.x > Math.max(...['K1', 'K2', 'K3'].map((k) => laid[k]!.x)) - 240, 'Sofia clear of the children’s bar');
+    assert.ok(e.filter((x) => x.type === 'parent').every((x) => links.drawn.has(x.id)), 'every parent line is the tree’s own');
+    assert.deepEqual({ behind, crossings, shared }, { behind: 0, crossings: 0, shared: 0 });
+  });
+
+  it('stands a secret parent’s partner in the child beside them, so the child hangs from the line between them', () => {
+    // Afua's mother Aghata (her own mother Ekene here) and her secret father Adekoya, married to Imani, with their son Jawara.
+    const fam = [
+      sim('Ekene', { sur: 'Ananou', age: 'Elder' }),
+      sim('Aghata', { sur: 'Ananou', state: 'Deceased' }),
+      sim('Ade', { sur: 'Darong', age: 'Elder' }),
+      sim('Adekoya', { sur: 'Darong' }),
+      sim('Imani', { sur: 'Darong' }),
+      sim('Jawara', { sur: 'Darong', age: 'Young Adult' }),
+      sim('Afua', { sur: 'Ananou', age: 'Child' }),
+    ];
+    const e = [
+      parent('Ekene', 'Aghata'),
+      parent('Ade', 'Adekoya'),
+      wed('Adekoya', 'Imani'),
+      parent('Adekoya', 'Jawara'),
+      parent('Imani', 'Jawara'),
+      parent('Aghata', 'Afua'),
+      parent('Adekoya', 'Afua', { secret: true }),
+    ];
+    const { behind, crossings, shared, laid, links } = lineFaults(fam, e);
+    assert.equal(Math.abs(laid.Aghata!.x - laid.Adekoya!.x), 240, 'Aghata beside Adekoya');
+    assert.ok(links.families.some((f) => f.parents.length === 2 && f.parents.includes('Aghata') && f.parents.includes('Adekoya') && f.kids.includes('Afua')));
+    assert.ok(e.filter((x) => x.type === 'parent').every((x) => links.drawn.has(x.id)), 'every parent line is the tree’s own');
     assert.deepEqual({ behind, crossings, shared }, { behind: 0, crossings: 0, shared: 0 });
   });
 

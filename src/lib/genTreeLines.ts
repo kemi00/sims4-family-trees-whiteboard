@@ -1,12 +1,8 @@
 import { PILL_H, STUB } from './constants.ts';
-import { simName } from './connectionLog.ts';
 import { GEN_ROW_GAP, type GenLinks } from './generationView.ts';
 import { isUserE } from './utils.ts';
-import type { BloodPath, Edge, EdgeRenderData, GenJump, Point, SecretMark, SimNode, UnionRender } from '../types/whiteboard.ts';
+import type { BloodPath, Edge, EdgeRenderData, Point, SecretMark, SimNode, UnionRender } from '../types/whiteboard.ts';
 
-/** A chip's height; the stub from a card's top up to a chip naming their parents. */
-export const JUMP_H = 22;
-const GUEST_STUB = 14;
 /** How far a bar moves down when another family's bar already runs there. */
 const BAR_STEP = 12;
 /** How far a single parent's stem moves aside when their partner's line comes into the middle of their card's bottom. */
@@ -47,15 +43,12 @@ export function pairLine(a: SimNode, b: SimNode): { pts: Point[]; rx: number; ry
   };
 }
 
-const names = (ns: SimNode[]) => (ns.length > 1 ? `${ns.slice(0, -1).map(simName).join(', ')} and ${simName(ns.at(-1)!)}` : ns[0] ? simName(ns[0]) : '');
-
 /**
  * The generation view's family lines, from the tree the layout made
  * (GenLinks): each couple's line with its badge; one stem from the badge (or
- * a parent alone) down to a bar over their children, and a drop to each; a
- * chip where a child who stands elsewhere would be, and over a sim who
- * stands away from their parents. No arrowheads: the rows say who came
- * first. Only links in `shown` between cards `vis` lets through are drawn.
+ * a parent alone) down to a bar over their children, and a drop to each.
+ * No arrowheads: the rows say who came first. Only links in `shown`
+ * between cards `vis` lets through are drawn.
  */
 export function genTreeEdges(
   links: GenLinks,
@@ -78,7 +71,6 @@ export function genTreeEdges(
   const unions: UnionRender[] = [];
   const blood: BloodPath[] = [];
   const secrets: SecretMark[] = [];
-  const jumps: GenJump[] = [];
   const rings = new Map<string, Point>();
   const partnerOf = new Map<string, string[]>();
   for (const c of links.couples) {
@@ -114,10 +106,6 @@ export function genTreeEdges(
     bars.set(y, [...(bars.get(y) ?? []), [l, r]]);
     return y;
   };
-  /** Who a sim stands under: their parents' names, for a chip's tip. */
-  const homeOf = new Map<string, string[]>();
-  for (const f of links.families) for (const k of f.kids) homeOf.set(k, f.parents);
-
   for (const f of links.families) {
     const ps = f.parents.flatMap((p) => (card(p) ? [card(p)!] : []));
     if (!ps.length) continue;
@@ -126,12 +114,8 @@ export function genTreeEdges(
       const ls = n ? kidLinks(f.parents, id) : [];
       return n && ls.length ? [{ n, ls }] : [];
     });
-    const ghosts = f.ghosts.flatMap((g) => {
-      const ids = g.edgeIds.filter((id) => shown.has(id));
-      return ids.length && card(g.target) ? [{ g, ids }] : [];
-    });
-    if (!kids.length && !ghosts.length) continue;
-    const all = [...kids.flatMap((k) => k.ls.map((e) => e.id)), ...ghosts.flatMap((g) => g.ids)];
+    if (!kids.length) continue;
+    const all = kids.flatMap((k) => k.ls.map((e) => e.id));
     let ax: number;
     let ay: number;
     if (ps.length === 2) {
@@ -152,7 +136,7 @@ export function genTreeEdges(
       const lower = (partnerOf.get(p.id) ?? []).map((id) => byid[id]).find((q) => q && q.y > p.y + 0.5);
       if (lower) ax += lower.x > p.x ? -STEM_ASIDE : STEM_ASIDE;
     }
-    const xs = [ax, ...kids.map((k) => k.n.x + k.n.w / 2), ...ghosts.map((g) => g.g.x + byid[g.g.target]!.w / 2)];
+    const xs = [ax, ...kids.map((k) => k.n.x + k.n.w / 2)];
     const minX = Math.min(...xs);
     const maxX = Math.max(...xs);
     const barY = barAt(Math.max(...ps.map((p) => p.y + p.h)) + GEN_ROW_GAP / 2, minX, maxX);
@@ -184,49 +168,6 @@ export function genTreeEdges(
       const secret = ls.filter((e) => e.secret).map((e) => e.id);
       if (secret.length) secrets.push({ child: n.id, at: [cx, n.y - STUB / 2], ids: secret });
     }
-    for (const { g, ids } of ghosts) {
-      const t = byid[g.target]!;
-      const gx = g.x + t.w / 2;
-      blood.push({
-        ids,
-        pts: [
-          [gx, barY],
-          [gx, g.y],
-        ],
-      });
-      const beside = (partnerOf.get(g.target) ?? []).map((id) => byid[id]).filter((n): n is SimNode => !!n);
-      const home = (homeOf.get(g.target) ?? []).map((id) => byid[id]).filter((n): n is SimNode => !!n);
-      const where = beside.length
-        ? `${simName(t)} stands beside ${names(beside)}, in their family.`
-        : home.length
-          ? `${simName(t)} stands under ${names(home)}.`
-          : `${simName(t)} stands elsewhere on the board.`;
-      jumps.push({ key: `ghost:${g.target}:${f.parents.join('|')}`, at: [gx, g.y + JUMP_H / 2], label: simName(t), target: g.target, ids, tip: `${where}\nClick to go there.` });
-    }
-  }
-
-  // A sim who stands with their partner, away from their parents: a chip over them names the parents.
-  for (const g of links.guests) {
-    const n = card(g.sim);
-    const ids = g.edgeIds.filter((id) => shown.has(id));
-    const pp = g.parents.map((id) => byid[id]).filter((p): p is SimNode => !!p);
-    if (!n || !ids.length || !pp.length) continue;
-    const cx = n.x + n.w / 2;
-    blood.push({
-      ids,
-      pts: [
-        [cx, n.y],
-        [cx, n.y - GUEST_STUB],
-      ],
-    });
-    jumps.push({
-      key: `parents:${g.sim}`,
-      at: [cx, n.y - GUEST_STUB - JUMP_H / 2],
-      label: names(pp),
-      target: pp[0]!.id,
-      ids,
-      tip: `${simName(n)}’s ${pp.length > 1 ? 'parents' : 'parent'}: ${names(pp)}. ${simName(n)} stands here, beside their partner.\nClick to go to their ${pp.length > 1 ? 'parents' : 'parent'}.`,
-    });
   }
 
   // Siblings with no parents on the board: a bar over them.
@@ -254,5 +195,5 @@ export function genTreeEdges(
     }
   }
 
-  return { blood, unions, customs: [], ...(secrets.length ? { secrets } : {}), ...(jumps.length ? { jumps } : {}), rects: [] };
+  return { blood, unions, customs: [], ...(secrets.length ? { secrets } : {}), rects: [] };
 }

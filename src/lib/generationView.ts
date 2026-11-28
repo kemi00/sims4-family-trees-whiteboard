@@ -204,27 +204,24 @@ function familiesOf(sims: readonly SimNode[], edges: readonly Edge[]): string[][
 
 /**
  * How the tree's own lines join the cards, for the view to draw: partners
- * side by side, each family's parents and children (a chip stands in for a
- * child who stands elsewhere), siblings with no parents on the board, and
- * sims who stand with their partner away from their parents. `drawn`: the
- * links these lines show; the rest are drawn the board's usual way.
+ * side by side, each family's parents and children, and siblings with no
+ * parents on the board. `drawn`: the links these lines show; the rest are
+ * drawn the board's usual way.
  */
 export type GenLinks = {
   couples: { a: string; b: string; edgeIds: string[] }[];
-  families: { parents: string[]; kids: string[]; ghosts: GenGhost[] }[];
+  families: { parents: string[]; kids: string[] }[];
   siblings: { kids: string[]; edgeIds: string[] }[];
-  guests: { sim: string; parents: string[]; edgeIds: string[] }[];
   drawn: Set<string>;
 };
-/** A chip where a child would stand, naming them: they stand elsewhere (`x`, `y`: the place's top left). */
-export type GenGhost = { target: string; edgeIds: string[]; x: number; y: number };
 
 /** The columns a part of the tree fills in each row, where its sims stand, and the lines that run down through rows. */
 type Span = [number, number];
 type Run = { x: number; from: number; to: number };
-type Shape = { rows: Map<number, Span[]>; col: Map<string, number>; ghosts: { key: string; col: number }[]; runs: Run[] };
+/** `grafts`: the places kept for sims whose parents' family stands over them in this part (see layUnit). */
+type Shape = { rows: Map<number, Span[]>; col: Map<string, number>; ghosts: { key: string; col: number }[]; runs: Run[]; grafts: string[] };
 
-const emptyShape = (): Shape => ({ rows: new Map(), col: new Map(), ghosts: [], runs: [] });
+const emptyShape = (): Shape => ({ rows: new Map(), col: new Map(), ghosts: [], runs: [], grafts: [] });
 function fill(s: Shape, row: number, l: number, r: number): void {
   const a = s.rows.get(row);
   if (a) a.push([l, r]);
@@ -237,6 +234,7 @@ function moved(s: Shape, dx: number): Shape {
     col: new Map([...s.col].map(([id, c]) => [id, c + dx])),
     ghosts: s.ghosts.map((g) => ({ ...g, col: g.col + dx })),
     runs: s.runs.map((v) => ({ ...v, x: v.x + dx })),
+    grafts: [...s.grafts],
   };
 }
 function mergeInto(a: Shape, b: Shape): void {
@@ -244,6 +242,7 @@ function mergeInto(a: Shape, b: Shape): void {
   for (const [id, c] of b.col) a.col.set(id, c);
   a.ghosts.push(...b.ghosts);
   a.runs.push(...b.runs);
+  a.grafts.push(...b.grafts);
 }
 const rowMin = (s: Shape, r: number) => Math.min(...s.rows.get(r)!.map((x) => x[0]));
 const rowMax = (s: Shape, r: number) => Math.max(...s.rows.get(r)!.map((x) => x[1]));
@@ -372,6 +371,11 @@ function layTrees(
   // Who stands beside whom: a sim with no parents on the board beside their partner; of two
   // partners who both have parents here, the one who joins the other's family (a guest).
   const attach = new Map<string, string>();
+  const anchorOfNow = (id: string) => {
+    let x = id;
+    for (let n = 0; attach.has(x) && n < 10000; n++) x = attach.get(x)!;
+    return x;
+  };
   const reaches = (from: string, to: string) => {
     for (let x: string | undefined = from, n = 0; x !== undefined && n < 10000; x = attach.get(x), n++) if (x === to) return true;
     return false;
@@ -384,6 +388,21 @@ function layTrees(
     if (!hasPar(s)) {
       if (hasPar(p) || !mutual || hostOf(s, p) === p) if (!reaches(p, s)) attach.set(s, p);
     } else if (hasPar(p) && mutual && hostOf(s, p) === p && !reaches(p, s)) attach.set(s, p);
+  }
+  // Two parents of a child who would still stand apart (a secret father, married to someone else):
+  // the one who stands alone, no partner beside them yet, joins the other, so the child hangs from
+  // the line between them. Their own parents then stand over them (the grafting below).
+  const hasSats = (x: string) => [...attach.values()].includes(x);
+  for (const kid of order) {
+    const pp = ps(kid);
+    if (pp.length !== 2) continue;
+    const [a, b] = pp as [string, string];
+    if (anchorOfNow(a) === anchorOfNow(b)) continue;
+    const free = (x: string) => !attach.has(x) && !hasSats(x);
+    const guest = free(a) && free(b) ? (hostOf(a, b) === a ? b : a) : free(a) && top(a) === b ? a : free(b) && top(b) === a ? b : free(a) ? a : free(b) ? b : null;
+    if (!guest) continue;
+    const host = guest === a ? b : a;
+    if (!reaches(host, guest)) attach.set(guest, host);
   }
   const sats = new Map<string, string[]>();
   for (const [s, p] of attach) sats.set(p, [...(sats.get(p) ?? []), s]);
@@ -486,9 +505,10 @@ function layTrees(
     ghosts.set(key, { target: kid, edgeIds: edgesTo(kid, from), parents: from, row });
     groupFor(from).entries.push({ ghost: key, who: kid, row });
   };
-  const guests: GenLinks['guests'] = [];
   /** A sim who stands with their partner's family: the places their parents keep for them. */
   const guestGhosts = new Map<string, string[]>();
+  /** Whom each child stands under. */
+  const homeOf = new Map<string, string[]>();
   for (const kid of order) {
     const pp = ps(kid);
     if (!pp.length) continue;
@@ -496,10 +516,10 @@ function layTrees(
     if (attach.has(kid)) {
       for (const s of sets) addGhost(kid, s);
       guestGhosts.set(kid, sets.map((s) => `ghost:${kid}:${s.join('|')}`));
-      guests.push({ sim: kid, parents: pp, edgeIds: edgesTo(kid, pp) });
       continue;
     }
     groupFor(sets[0]!).entries.push({ kid, who: kid, row: gen.get(kid)! });
+    homeOf.set(kid, sets[0]!);
     for (const s of sets.slice(1)) addGhost(kid, s);
   }
   const groupsOf = new Map<Unit, Group[]>();
@@ -516,6 +536,34 @@ function layTrees(
   };
   for (const list of groupsOf.values()) {
     for (const g of list) g.entries.sort((a, b) => awaySide(a) - awaySide(b) || ageRank(a.who) - ageRank(b.who) || boardOrder(a.who, b.who));
+  }
+
+  // The tree each unit is part of: its top unit, up through the parents each anchor stands under.
+  const rootOf = (u: Unit): Unit => {
+    let a = u.anchor;
+    for (let n = 0; homeOf.has(a) && n < 10000; n++) a = unitOf.get(homeOf.get(a)![0]!)!.anchor;
+    return unitOf.get(a)!;
+  };
+  // Which tree stands over which sim who married in: their parents' tree, into the tree they stand in,
+  // never one tree inside itself or two inside each other.
+  const embedOf = new Map<string, Unit>();
+  const into = new Map<Unit, Unit[]>();
+  const holds = (a: Unit, b: Unit, seen = new Set<Unit>()): boolean => {
+    if (a === b) return true;
+    if (seen.has(a)) return false;
+    seen.add(a);
+    return (into.get(a) ?? []).some((x) => holds(x, b, seen));
+  };
+  const claimed = new Set<Unit>();
+  for (const [sim, keys] of guestGhosts) {
+    for (const key of keys) {
+      const theirs = rootOf(unitOf.get(ghosts.get(key)!.parents[0]!)!);
+      const host = rootOf(unitOf.get(sim)!);
+      if (theirs === host || claimed.has(theirs) || holds(theirs, host)) continue;
+      claimed.add(theirs);
+      embedOf.set(key, theirs);
+      into.set(host, [...(into.get(host) ?? []), theirs]);
+    }
   }
 
   // Laying a unit and everyone below it.
@@ -588,6 +636,40 @@ function layTrees(
       const uo = offOf.get(upper.id)!;
       for (let r = upper.row + 1; r <= lower.row; r++) fill(own, r, uo, uo + 1);
       own.runs.push({ x: uo + CW / 2, from: upper.row, to: lower.row });
+    }
+    // A sim who married in: their parents' family stands over them, its place for them on them; where
+    // that takes a place the couple has, it moves out (away from the partner, where their siblings
+    // stand), their parents' bar reaching over to them through empty room.
+    for (const m of u.members) {
+      const partner = attach.get(m.id);
+      for (const key of guestGhosts.get(m.id) ?? []) {
+        const tree = embedOf.get(key);
+        const spec = ghosts.get(key)!;
+        if (!tree || !partner || laying.has(tree) || spec.row !== m.row) continue;
+        const theirs = layUnit(tree);
+        const ghost = theirs.ghosts.find((x) => x.key === key);
+        if (!ghost) continue;
+        const rest: Shape = {
+          ...theirs,
+          rows: new Map([...theirs.rows].map(([r, sp]) => [r, r === spec.row ? sp.filter(([l, rr]) => Math.abs(l - ghost.col) > EPS || Math.abs(rr - ghost.col - 1) > EPS) : sp])),
+          ghosts: theirs.ghosts.filter((x) => x.key !== key),
+        };
+        const c = offOf.get(m.id)!;
+        const outward = c < offOf.get(partner)! ? -1 : 1;
+        const low = Math.max(...spec.parents.map((p) => gen.get(p)!));
+        const reach = Math.ceil((allMax(rest) - allMin(rest) + u.members.length + 4) / 0.25);
+        for (let k = 0; k <= reach; k++) {
+          const e = k * 0.25 * outward;
+          const bridge = emptyShape();
+          fill(bridge, low, Math.min(c, c + e), Math.max(c, c + e) + 1);
+          if (overlaps(rest, own, c - ghost.col + e) || overlaps(bridge, own, 0)) continue;
+          mergeInto(own, moved(rest, c - ghost.col + e));
+          mergeInto(own, bridge);
+          own.runs.push({ x: c + CW / 2, from: low, to: m.row });
+          own.grafts.push(key);
+          break;
+        }
+      }
     }
     const ringOf = new Map<Group, number>();
     for (const g of groupsOf.get(u) ?? []) {
@@ -666,6 +748,8 @@ function layTrees(
       for (const g of used) {
         const [l, r] = bar(g, t);
         for (const v of frame.runs) if (v.from <= g.low && v.to >= g.low + 1 && v.x > l + EPS && v.x < r - EPS) c += 1;
+        // Anything of the children's families in the parents' own row has lines down through the bar's gap.
+        for (const [a] of frame.rows.get(g.low) ?? []) if (a + CW > l + EPS && a < r - EPS) c += 1;
       }
       return c;
     };
@@ -700,7 +784,7 @@ function layTrees(
   };
 
   // Trees: from each sim with no parents on the board. Siblings with none stand together.
-  const roots = [...new Set(unitOf.values())].filter((u) => !hasPar(u.anchor) || !ps(u.anchor).some((p) => unitOf.has(p)));
+  const roots = [...new Set(unitOf.values())].filter((u) => (!hasPar(u.anchor) || !ps(u.anchor).some((p) => unitOf.has(p))) && !claimed.has(u));
   const rootSet = new Set(roots.map((u) => u.anchor));
   const sibUp = new Map(roots.map((u) => [u.anchor, u.anchor]));
   const sibRoot = (id: string): string => {
@@ -730,8 +814,16 @@ function layTrees(
     }
     shapes.push({ shape, size: shape.col.size, ids: [...shape.col.keys()] });
   }
+  // A family that could not stand over the sim it was meant to: a tree of its own after all.
+  const standOver = new Set(shapes.flatMap((t) => t.shape.grafts));
+  const placed = new Set(shapes.flatMap((t) => t.ids));
+  for (const tree of claimed) {
+    if ([...embedOf].some(([key, t]) => t === tree && standOver.has(key)) || placed.has(tree.anchor)) continue;
+    const shape = layUnit(tree);
+    for (const id of shape.col.keys()) placed.add(id);
+    shapes.push({ shape, size: shape.col.size, ids: [...shape.col.keys()] });
+  }
   // Anyone a loop in the data left out (a sim their own ancestor): a tree of their own.
-  const placed = new Set(shapes.flatMap((s) => s.ids));
   for (const u of new Set(unitOf.values())) {
     if (placed.has(u.anchor)) continue;
     const shape = layUnit(u);
@@ -739,46 +831,16 @@ function layTrees(
     shapes.push({ shape, size: shape.col.size, ids: [...shape.col.keys()] });
   }
 
-  // A sim who stands with their partner's family: their parents' family stands right over them, its
-  // place for them on them, wherever that takes nothing another line or card already has. Their line
-  // then drops straight in, with no chip. Where it would, the chips stay.
-  const grafted = new Set<string>();
-  for (const [sim, keys] of guestGhosts) {
-    for (const key of keys) {
-      const hi = shapes.findIndex((t) => t.shape.col.has(sim));
-      const pi = shapes.findIndex((t) => t.shape.ghosts.some((x) => x.key === key));
-      if (hi < 0 || pi < 0 || hi === pi || ghosts.get(key)!.row !== gen.get(sim)) continue;
-      const host = shapes[hi]!.shape;
-      const theirs = shapes[pi]!.shape;
-      const at = theirs.ghosts.find((x) => x.key === key)!.col;
-      const row = ghosts.get(key)!.row;
-      const rest: Shape = {
-        ...theirs,
-        rows: new Map([...theirs.rows].map(([r, sp]) => [r, r === row ? sp.filter(([l, rr]) => Math.abs(l - at) > EPS || Math.abs(rr - at - 1) > EPS) : sp])),
-        ghosts: theirs.ghosts.filter((x) => x.key !== key),
-      };
-      const dx = host.col.get(sim)! - at;
-      if (overlaps(rest, host, dx)) continue;
-      mergeInto(host, moved(rest, dx));
-      shapes[hi] = { shape: host, size: host.col.size, ids: [...host.col.keys()] };
-      shapes.splice(pi, 1);
-      grafted.add(key);
-    }
-  }
-  // Their chip names only the parents whose family could not stand over them.
-  const chipped = guests.flatMap((g) => {
-    const left = (guestGhosts.get(g.sim) ?? []).filter((k) => !grafted.has(k)).flatMap((k) => ghosts.get(k)!.parents);
-    return left.length ? [{ sim: g.sim, parents: left, edgeIds: edgesTo(g.sim, left) }] : [];
-  });
-
+  const grafted = new Set(shapes.flatMap((t) => t.shape.grafts));
   const drawn = new Set<string>();
   for (const c of couples) for (const id of c.edgeIds) drawn.add(id);
   for (const g of groupBy.values()) for (const e of g.entries) {
+    // A place kept for a child whose parents' family could not stand over them: the usual drawing joins them.
     if (e.kid) for (const id of edgesTo(e.kid, g.parents)) drawn.add(id);
-    else for (const id of ghosts.get(e.ghost!)!.edgeIds) drawn.add(id);
+    else if (grafted.has(e.ghost!)) for (const id of ghosts.get(e.ghost!)!.edgeIds) drawn.add(id);
   }
   for (const s of siblings) for (const id of s.edgeIds) drawn.add(id);
-  return { shapes, links: { couples, siblings, guests: chipped, drawn, groups: [...groupBy.values()] }, ghosts, grafted };
+  return { shapes, links: { couples, siblings, drawn, groups: [...groupBy.values()] }, ghosts, grafted };
 }
 
 /**
@@ -842,14 +904,12 @@ export function generationLayout(
     }
   }
   const col = new Map<string, number>();
-  const ghostCol = new Map<string, number>();
   let cursor = 0;
   placedTrees.forEach(({ i, first }, k) => {
     const s = shapes[i]!.shape;
     if (k) cursor += first ? FAMILY_GAP / STEP_X : TREE_GAP;
     const dx = cursor - allMin(s);
     for (const [id, c] of s.col) col.set(id, c + dx);
-    for (const g of s.ghosts) ghostCol.set(g.key, g.col + dx);
     cursor = allMax(s) + dx - COL_GAP / STEP_X;
   });
 
@@ -875,11 +935,6 @@ export function generationLayout(
       kids: g.entries.flatMap((e) =>
         e.kid && col.has(e.kid) ? [e.kid] : e.ghost && grafted.has(e.ghost) && col.has(ghosts.get(e.ghost)!.target) ? [ghosts.get(e.ghost)!.target] : [],
       ),
-      ghosts: g.entries.flatMap((e): GenGhost[] => {
-        if (!e.ghost || !ghostCol.has(e.ghost)) return [];
-        const spec = ghosts.get(e.ghost)!;
-        return [{ target: spec.target, edgeIds: spec.edgeIds, x: Math.round(ghostCol.get(e.ghost)! * STEP_X), y: yOf.get(spec.row) ?? 0 }];
-      }),
     }));
 
   // A grid for the rest: sims with no family on the board, then pets.

@@ -368,20 +368,6 @@ function KeyPanel({
               note="their line fades, as a couple's does"
             />
           )}
-          {has('jump') && (
-            <KeyRow
-              sample={
-                <Sample label="Chip with a name and an arrow">
-                  <line x1={13} y1={0} x2={13} y2={4} stroke={COL.blood} strokeWidth={LINK_STROKE} />
-                  <rect x={1.5} y={4} width={23} height={10} rx={5} fill="#fff" stroke={COL.blood} strokeWidth={1} />
-                  <path d="M16 11 L20 7 M17.5 7 H20 V9.5" fill="none" stroke="#3b4757" strokeWidth={1.2} strokeLinecap="round" strokeLinejoin="round" />
-                  <line x1={5} y1={9} x2={13} y2={9} stroke="#3b4757" strokeWidth={1.2} strokeLinecap="round" />
-                </Sample>
-              }
-              label="A relative who stands elsewhere"
-              note="by generation: a child who stands beside their partner, in the partner's family, or that sim's parents. Press the name to go there"
-            />
-          )}
         </ul>
         <h4>Couples</h4>
         <ul>

@@ -1094,7 +1094,6 @@ export function useWhiteboard() {
       unions: [...tree.unions, ...rest.unions.map(({ arrows: _a, cross: _c, ...u }) => u)],
       customs: rest.customs,
       secrets: [...(tree.secrets ?? []), ...(rest.secrets ?? [])],
-      ...(tree.jumps ? { jumps: tree.jumps } : {}),
       rects: rest.rects,
     };
   }, [viewNodes, viewEdges, viewById, groups, show, nodeVis, fastRoute, skipRoute, routeCache, genLaid]);
