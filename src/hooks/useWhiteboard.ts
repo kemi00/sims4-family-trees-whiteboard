@@ -295,7 +295,9 @@ const CONNECT_LINKS: Record<
  * screen, or, with none near, over other cards. Nothing else ever moves for
  * them. Empty when they took the family's spot.
  */
-function placeNote(r: { outOfView: boolean; crowded: boolean; atSpot?: boolean }, many = false): string {
+function placeNote(r: { outOfView: boolean; crowded: boolean; atSpot?: boolean }, many = false, byGeneration = false): string {
+  // By generation the card stands in its row, not where it landed in its household, and is not dragged.
+  if (byGeneration) return '';
   const it = many ? 'them' : 'it';
   if (r.crowded) return ` There was no free spot near, so ${many ? 'they sit' : 'it sits'} over other cards: drag ${it} where you like.`;
   if (r.outOfView) return ` There was no free spot on screen, so the view moved to the nearest one: drag ${it} where you like.`;
@@ -785,9 +787,9 @@ export function useWhiteboard() {
       boot.edges,
       100000,
       [
+        ...boot.nodes.map((n) => n.id),
         ...(boot.householdMoves ?? []).map((m) => m.id),
         ...(boot.householdAgeUps ?? []).map((a) => a.id),
-        ...boot.nodes.map((n) => n.id),
         ...(boot.deceasedMarks ?? []).map((m) => m.id),
         ...(boot.simAgeUps ?? []).map((a) => a.id),
       ],
@@ -811,8 +813,15 @@ export function useWhiteboard() {
   } | null>(null);
   /** The stage's size on screen, less the legend column: the stage sets it. */
   const visibleAreaRef = useRef<(() => { w: number; h: number } | null) | null>(null);
-  /** The part of the board on screen, in board units, clear of its edges and the controls along its foot. */
+  /**
+   * The part of the board on screen, in board units, clear of its edges and
+   * the controls along its foot. None by generation: the screen shows the
+   * rows there, not the board's own places, so nothing is placed in view of
+   * it or glided to on the board (the generation view keeps its own, see
+   * genShownRef).
+   */
   const viewRect = useCallback(() => {
+    if (genViewRef.current) return null;
     const area = visibleAreaRef.current?.();
     if (!area) return null;
     const { k, tx, ty } = viewportRef.current;
@@ -838,6 +847,9 @@ export function useWhiteboard() {
    * own arrangement stays as it is, and cards don't move by hand there.
    */
   const [genView, setGenViewState] = useState<GenMode | null>(readGenView);
+  /** The generation view, for callbacks made once (viewRect). */
+  const genViewRef = useRef(genView);
+  genViewRef.current = genView;
   /**
    * One sim's family tree by generation, the rest of the board hidden, and
    * the arrangement to go back to (the board's, or everyone by generation).
@@ -937,6 +949,108 @@ export function useWhiteboard() {
   );
 
   /**
+   * By generation, a change lays the rows out again (a sim added, a link
+   * made), and cards shift along them. The view keeps what you were looking
+   * at where it was on screen: the sims the selection was about, else the
+   * card nearest the middle of the screen. A sim just added and picked that
+   * still stands off screen then is glided to.
+   */
+  const genShownRef = useRef<{ key: string; at: Record<string, SimNode>; sel: Selection } | null>(null);
+  /**
+   * A sim just added by generation, picked: glided to on the frame after
+   * each step of the add (placed in their household a moment later), for a
+   * moment after it.
+   */
+  const genFreshRef = useRef<{ id: string; frame: number; until: number } | null>(null);
+  const viewByIdRef = useRef(viewById);
+  viewByIdRef.current = viewById;
+  /**
+   * A sim off screen, or under what floats over the board (the corner panel
+   * at the foot, the worlds column), glided to by generation only as far as
+   * it takes to stand clear of them.
+   */
+  /** Where the last glide to a sim aimed: a later step of the add that leaves them there glides no more. */
+  const genRevealedRef = useRef<{ id: string; x: number; y: number } | null>(null);
+  const revealGenSim = useCallback((id: string) => {
+    const n = viewByIdRef.current[id];
+    const area = visibleAreaRef.current?.();
+    if (!n || !area) return;
+    const last = genRevealedRef.current;
+    if (last && last.id === id && last.x === n.x && last.y === n.y) return;
+    genRevealedRef.current = { id, x: n.x, y: n.y };
+    const { k, tx, ty } = viewportRef.current;
+    const rail = genRailWidth(area.w);
+    const l = n.x * k + tx;
+    const t = n.y * k + ty;
+    const r = l + n.w * k;
+    const b = t + n.h * k;
+    const wide = area.w > 700;
+    const box = { l: rail + 40, t: 72, r: area.w - (wide ? 210 : 24), b: area.h - (wide ? 270 : 170) };
+    const dx = l < box.l ? box.l - l : r > box.r ? box.r - r : 0;
+    const dy = t < box.t ? box.t - t : b > box.b ? box.b - b : 0;
+    if (dx || dy) setViewShift((v) => ({ dx, dy, n: (v?.n ?? 0) + 1 }));
+  }, []);
+  useLayoutEffect(() => {
+    const was = genShownRef.current;
+    const key = genLaid ? `${genView}|${genFamily?.id ?? ''}` : '';
+    genShownRef.current = genLaid ? { key, at: viewById, sel } : null;
+    // Turned on, another count or another family: what frames that view frames it.
+    if (!genLaid || !was || was.key !== key || was.at === viewById) return;
+    // A sim just added (or still settling from an add: placed in their household a moment later).
+    const now = performance.now();
+    const settling = (id: string) => genFreshRef.current?.id === id && now < genFreshRef.current.until;
+    const freshId = sel?.type === 'node' && (!was.at[sel.id] || settling(sel.id)) ? sel.id : null;
+    const area = visibleAreaRef.current?.();
+    if (!area) return;
+    const { k, tx, ty } = viewportRef.current;
+    const rail = genRailWidth(area.w);
+    const centre = (n: SimNode) => ({ x: (n.x + n.w / 2) * k + tx, y: (n.y + n.h / 2) * k + ty });
+    const onScreen = (n: SimNode) => {
+      const c = centre(n);
+      return c.x > rail && c.x < area.w && c.y > 0 && c.y < area.h;
+    };
+    const both = (id: string) => (was.at[id] && viewById[id] ? id : null);
+    const fromSel = (
+      !was.sel ? [] : was.sel.type === 'node' ? [was.sel.id] : was.sel.type === 'link' ? edges.filter((e) => was.sel!.type === 'link' && was.sel!.ids.includes(e.id)).flatMap((e) => [e.a, e.b]) : []
+    ).filter((id) => id !== freshId && both(id) && onScreen(was.at[id]!));
+    let ids = fromSel;
+    if (!ids.length) {
+      const mid = { x: (rail + area.w) / 2, y: area.h / 2 };
+      let best: string | null = null;
+      let bestD = Infinity;
+      for (const id in was.at) {
+        const n = was.at[id]!;
+        if (id === freshId || !both(id) || !onScreen(n)) continue;
+        const c = centre(n);
+        const d = Math.hypot(c.x - mid.x, c.y - mid.y);
+        if (d < bestD) {
+          bestD = d;
+          best = id;
+        }
+      }
+      ids = best ? [best] : [];
+    }
+    if (ids.length) {
+      const avg = (at: Record<string, SimNode>) => ({
+        x: ids.reduce((s, id) => s + at[id]!.x + at[id]!.w / 2, 0) / ids.length,
+        y: ids.reduce((s, id) => s + at[id]!.y + at[id]!.h / 2, 0) / ids.length,
+      });
+      const a = avg(was.at);
+      const b = avg(viewById);
+      if (a.x !== b.x || a.y !== b.y) setViewport({ k, tx: tx + (a.x - b.x) * k, ty: ty + (a.y - b.y) * k });
+    }
+    if (genFreshRef.current) cancelAnimationFrame(genFreshRef.current.frame);
+    if (!freshId) {
+      genFreshRef.current = null;
+      return;
+    }
+    // On the next frame, where this step put them; a later step of the add aims again.
+    const until = was.at[freshId] ? genFreshRef.current!.until : now + 1500;
+    const frame = requestAnimationFrame(() => revealGenSim(freshId));
+    genFreshRef.current = { id: freshId, frame, until };
+  }, [genLaid, genView, genFamily, viewById, sel, edges, revealGenSim]);
+
+  /**
    * The board's promise: a change moves only the cards it is about (see
    * holdUntouchedCards). After every change, the cards it did not touch go
    * back to where they were on screen before it is painted. Changes meant to
@@ -978,6 +1092,11 @@ export function useWhiteboard() {
     if (holdingRef.current) return;
     const lock = viewAnchorRef.current;
     if (!lock) return;
+    // By generation the screen shows the rows, not these places: the generation view keeps its own (genShownRef).
+    if (genViewRef.current) {
+      viewAnchorRef.current = null;
+      return;
+    }
     const next = simCentroid(lock.ids, byid);
     if (!next) {
       viewAnchorRef.current = null;
@@ -2101,7 +2220,7 @@ export function useWhiteboard() {
       if (r.outOfView) revealBox(r.box);
       setSel({ type: 'node', id });
       setEditNodeId(id);
-      flashStatus(`Added ${aKind(species)} to ${named(g.hh)}: name them, then press Enter.${placeNote(r)}`);
+      flashStatus(`Added ${aKind(species)} to ${named(g.hh)}: name them, then press Enter.${placeNote(r, false, !!genViewRef.current)}`);
       return id;
     },
     [groups, nodes, nodesCore, worlds, edges, pushUndo, viewRect, revealBox, flashStatus, lotRoom],
@@ -2723,7 +2842,7 @@ export function useWhiteboard() {
               ? '/action/add-infant'
               : '/action/add-infant-one-parent',
       );
-      const room = placeNote(r);
+      const room = placeNote(r, false, !!genViewRef.current);
       const name = sur || 'Sim';
       const one = `${/^[aeiou]/i.test(name) ? 'an' : 'a'} ${sur ? named(name) : name}`;
       if (species) {
@@ -3062,7 +3181,7 @@ export function useWhiteboard() {
       if (follow !== mover && r.outOfView) revealBox(r.box);
       setSel({ type: 'node', id: follow });
       flashStatus(
-        `${named(cardName(m))} moves in with ${named(cardName(h))}, in ${theHousehold(dest.hh, named)}: a plan until a save shows it.${placeNote(r)} Undo takes it back.`,
+        `${named(cardName(m))} moves in with ${named(cardName(h))}, in ${theHousehold(dest.hh, named)}: a plan until a save shows it.${placeNote(r, false, !!genViewRef.current)} Undo takes it back.`,
       );
       return true;
     },
@@ -3146,7 +3265,7 @@ export function useWhiteboard() {
         back
           ? `The ${named(g.hh)} household moves back to ${named(world)}: a new step in your plan. To drop its move instead, use the bin on it in the Log.`
           : joined
-          ? `${moved.length === 1 ? `${named(cardName(moved[0]!))} of the ${named(g.hh)} household joins` : `All ${moved.length} sims of the ${named(g.hh)} household join`} the one in ${named(world)}${plan}.${placeNote({ ...landed, outOfView: false }, moved.length > 1)} Undo takes it back.`
+          ? `${moved.length === 1 ? `${named(cardName(moved[0]!))} of the ${named(g.hh)} household joins` : `All ${moved.length} sims of the ${named(g.hh)} household join`} the one in ${named(world)}${plan}.${placeNote({ ...landed, outOfView: false }, moved.length > 1, !!genViewRef.current)} Undo takes it back.`
           : `The ${g.hh} household moves to ${dest.lot ? `${dest.lot} in ` : ''}${world} with ${moved.length === 1 ? cardName(moved[0]!) : `its ${moved.length} sims`}${plan}. Undo takes it back.`,
       );
       return dest;
@@ -3856,6 +3975,7 @@ export function useWhiteboard() {
           loadedEdges,
           eidcRef.current,
           [
+            ...d.nodes.map((n) => n.id),
             ...loadedMoves.map((m) => m.id),
             ...loadedAgeUps.map((a) => a.id),
             ...loadedDeaths.map((m) => m.id),
@@ -3975,7 +4095,6 @@ export function useWhiteboard() {
           filtersNote,
         });
       };
-            ...d.nodes.map((n) => n.id),
       rd.readAsText(file);
     },
     [
@@ -4421,7 +4540,7 @@ export function useWhiteboard() {
         });
         setNodesCore(landed.core);
         if (landed.outOfView) revealBox(landed.box);
-        room = placeNote(landed);
+        room = placeNote(landed, false, !!genViewRef.current);
         setHouseholdMoves((ms) => ms.filter((m) => m.id !== back.id));
       } else pinCardsToCurrentPlaces(r.edges, r.nodes);
       setEdges(r.edges);
@@ -4691,8 +4810,10 @@ export function useWhiteboard() {
     const n = byid[frameAfter.id];
     if (!n || n.world !== frameAfter.world) return;
     setFrameAfter(null);
-    // Framed on them, not held where they were on screen as a move keeps them.
+    // Framed on them, not held where they were on screen as a move keeps them. By generation, the
+    // view keeps what you were looking at and glides to them only as far as it takes (genShownRef).
     viewAnchorRef.current = null;
+    if (genViewRef.current) return;
     const area = visibleAreaRef.current?.();
     frameSim(n, area?.w ?? 800, area?.h ?? 600);
   }, [frameAfter, byid, frameSim]);
