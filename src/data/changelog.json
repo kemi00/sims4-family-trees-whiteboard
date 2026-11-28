@@ -1,6 +1,16 @@
 {
  "entries": [
   {
+   "sha": "aa077f6",
+   "date": "2026-11-28",
+   "text": "By generation, adding a sim keeps the view on the sims you were looking at, and glides to the new one only as far as it takes, instead of jumping across the board."
+  },
+  {
+   "sha": "3d552de",
+   "date": "2026-11-28",
+   "text": "Fixed: a sim added after a reload could get the same id as one added before it, so two cards counted as one."
+  },
+  {
    "sha": "f5b9296",
    "date": "2026-11-28",
    "text": "By generation, a couple now stands under the parents whose name their children carry, even when the other partner's family stands over them: an aunt's family no longer pushes in between."
