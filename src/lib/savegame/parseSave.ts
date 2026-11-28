@@ -101,6 +101,9 @@ const PREGNANCY_COMMODITY = '16640';
 /** The traits that tell a death (scripts/build-game-names.ts). */
 const DEATH_TRAITS: ReadonlySet<string> = new Set(deathTraitsData.ids);
 
+/** The Game Options the board reads from a save. */
+export type GameOptionName = 'lifespan' | 'seasonDays' | 'playedAging' | 'unplayedAging';
+
 /** Played-household aging in Game Options: No, Yes, or Only Active Household. */
 export type SavePlayedAging = 'No' | 'Yes' | 'Active';
 
@@ -120,6 +123,8 @@ export type ParsedGameInfo = {
   season?: { now: 'Spring' | 'Summer' | 'Fall' | 'Winter'; since: number };
   playedAging?: SavePlayedAging;
   unplayedAging?: boolean;
+  /** The options the save doesn't keep (a new game's, never changed): filled with the game's defaults. */
+  optionDefaults?: GameOptionName[];
   /** Household the player was in when the game saved. */
   activeHouseholdId?: string;
   /** Households the player has played. */
@@ -296,6 +301,8 @@ const HOUSEHOLD = {
 const OPTION = { lifespan: 3, playedAging: 8, unplayedAging: 9, seasonLength: 12 } as const;
 const LIFESPANS: Record<number, ParsedGameInfo['lifespan']> = { 0: 'Short', 1: 'Normal', 2: 'Long' };
 const SEASON_DAYS: Record<number, number> = { 0: 7, 1: 14, 2: 28 };
+/** What a game plays by while its save keeps no options: Game Options › Gameplay and Environment, untouched. */
+const GAME_DEFAULTS = { lifespan: 'Normal', seasonDays: 7, playedAging: 'Yes', unplayedAging: true } as const;
 /** The game's season numbers (SeasonType). */
 const SEASONS: Record<number, 'Spring' | 'Summer' | 'Fall' | 'Winter'> = { 0: 'Summer', 1: 'Fall', 2: 'Winter', 3: 'Spring' };
 const PLAYED_AGING: Record<number, SavePlayedAging> = { 0: 'No', 1: 'Yes', 2: 'Active' };
@@ -757,6 +764,26 @@ function parseGameInfo(saveGame: Uint8Array): ParsedGameInfo | undefined {
     const unplayed = value(OPTION.unplayedAging);
     if (unplayed === 0 || unplayed === 1) info.unplayedAging = unplayed === 1;
   }
+  // A new game stores its options only once one is changed in Game Options: until then it plays by its
+  // defaults (read off a fresh game's Game Options, 2026-11-28). Season Length only with Seasons.
+  const defaulted: GameOptionName[] = [];
+  if (!info.lifespan) {
+    info.lifespan = GAME_DEFAULTS.lifespan;
+    defaulted.push('lifespan');
+  }
+  if (!info.seasonDays && info.season) {
+    info.seasonDays = GAME_DEFAULTS.seasonDays;
+    defaulted.push('seasonDays');
+  }
+  if (!info.playedAging) {
+    info.playedAging = GAME_DEFAULTS.playedAging;
+    defaulted.push('playedAging');
+  }
+  if (info.unplayedAging === undefined) {
+    info.unplayedAging = GAME_DEFAULTS.unplayedAging;
+    defaulted.push('unplayedAging');
+  }
+  if (defaulted.length) info.optionDefaults = defaulted;
   return info;
 }
 

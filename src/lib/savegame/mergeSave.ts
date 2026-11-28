@@ -2180,6 +2180,7 @@ function saveGameFrom(
     calendar: game.season ? 'seasons' : 'days',
     ...(game.playedAging ? { playedAging: game.playedAging } : {}),
     ...(game.unplayedAging !== undefined ? { unplayedAging: game.unplayedAging } : {}),
+    ...(game.optionDefaults ? { optionDefaults: [...game.optionDefaults] } : {}),
     ...(active ? { activeHousehold: active } : {}),
     ...(game.playedHouseholds.length ? { playedHouseholds: [...game.playedHouseholds] } : {}),
     titlesRead: true,

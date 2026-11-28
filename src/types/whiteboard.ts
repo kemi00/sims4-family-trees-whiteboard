@@ -406,6 +406,11 @@ export interface SaveGameInfo {
   playedAging?: 'No' | 'Yes' | 'Active';
   /** Auto Age (Unplayed Households). */
   unplayedAging?: boolean;
+  /**
+   * Options the save didn't keep (a new game stores them only once one is
+   * changed in Game Options): these are the game's defaults.
+   */
+  optionDefaults?: ('lifespan' | 'seasonDays' | 'playedAging' | 'unplayedAging')[];
   /** The household being played when the game saved: the last one played. */
   activeHousehold?: string;
   /** Its box on the board, as the import found its sims. */

@@ -8,7 +8,6 @@ import {
   dayOf,
   dayText,
   playedAgingText,
-  hasGameOptions,
   saveChipText,
   seasonNow,
   yearOf,
@@ -70,14 +69,17 @@ export function SaveDetails({
   onOpenStageLengths?: () => void;
 }) {
   const day = dayOf(game.clock);
+  // An option the save didn't keep is the game's default: said so beside it.
+  const byDefault = (k: NonNullable<SaveGameInfo['optionDefaults']>[number], v: string) =>
+    game.optionDefaults?.includes(k) ? `${v} · game default` : v;
   const rows: [string, string][] = [
     ['Game time', `${clockText(game.clock)}${game.seasonDays ? ` · ${yearText(yearOf(day, game.seasonDays))}` : ''}`],
-    ['Sim Lifespan', game.lifespan ?? 'Not in this save'],
-    ...seasonRows(game),
-    ['Auto Age (Played)', playedAgingText(game.playedAging)],
+    ['Sim Lifespan', game.lifespan ? byDefault('lifespan', game.lifespan) : 'Not in this save'],
+    ...seasonRows(game).map(([k, v]): [string, string] => [k, k === 'Season Length' ? byDefault('seasonDays', v) : v]),
+    ['Auto Age (Played)', game.playedAging ? byDefault('playedAging', playedAgingText(game.playedAging)) : playedAgingText(undefined)],
     [
       'Auto Age (Unplayed)',
-      game.unplayedAging === undefined ? 'Not in this save' : game.unplayedAging ? 'On' : 'Off',
+      game.unplayedAging === undefined ? 'Not in this save' : byDefault('unplayedAging', game.unplayedAging ? 'On' : 'Off'),
     ],
   ];
   // Where the player was when the game saved: maybe not who they play next.
@@ -106,10 +108,10 @@ export function SaveDetails({
           </div>
         ))}
       </dl>
-      {!hasGameOptions(game) && (
+      {!!game.optionDefaults?.length && (
         <p className="savechip__note">
           This save doesn’t keep its game options yet: a new game writes them only once you change one in Game Options.
-          Until then the board counts a Normal lifespan.
+          Until then it plays by the game’s defaults, and so does the board.
         </p>
       )}
       <p className="savechip__note">

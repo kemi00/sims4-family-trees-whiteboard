@@ -991,10 +991,20 @@ describe('game clock, options and sim ages', () => {
     });
   });
 
-  it('leaves the game out when the save has no clock, and options it lacks unset', () => {
+  it('leaves the game out when the save has no clock, and gives options it lacks the game’s defaults', () => {
     assert.equal(parseSaveGame(saveOf(...sims, slot())).game, undefined);
+    // A new game keeps no options until one is changed in Game Options: it plays by Normal,
+    // Auto Age Yes for played households and on for unplayed ones (Season Length only with Seasons).
     const bare = parseSaveGame(saveOf(...sims, slot(5)));
-    assert.deepEqual(bare.game, { clock: 5, activeHouseholdId: '10', playedHouseholds: [] });
+    assert.deepEqual(bare.game, {
+      clock: 5,
+      activeHouseholdId: '10',
+      playedHouseholds: [],
+      lifespan: 'Normal',
+      playedAging: 'Yes',
+      unplayedAging: true,
+      optionDefaults: ['lifespan', 'playedAging', 'unplayedAging'],
+    });
   });
 });
 

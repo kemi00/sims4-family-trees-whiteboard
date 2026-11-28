@@ -422,11 +422,6 @@ export function saveChipText(game: SaveGameInfo): string {
   return game.lifespan ? `${game.lifespan} · ${when}` : when;
 }
 
-/** Whether the save keeps the game's options: a new game writes them only once one is changed in Game Options. */
-export function hasGameOptions(game: Pick<SaveGameInfo, 'lifespan' | 'seasonDays' | 'playedAging' | 'unplayedAging'>): boolean {
-  return !!game.lifespan || !!game.seasonDays || game.playedAging !== undefined || game.unplayedAging !== undefined;
-}
-
 /** Who ages under these options, in a phrase: "only the active household ages". */
 export function agingSummary(game: Pick<SaveGameInfo, 'playedAging' | 'unplayedAging'>): string {
   const played = game.playedAging;
