@@ -1,3 +1,4 @@
+import { PARKED } from './parked.ts';
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import type { Edge, SimNode, SimLife } from '../types/whiteboard.ts';
@@ -261,8 +262,9 @@ describe('kin and standing in the ♥ finder', () => {
     ];
     const options = partnerOptions({ id: 'Me', nodes, edges: [] });
     const f = { stage: '', gender: '', relation: '' as const, world: '', housedOnly: false };
+    // Poet's title is their own: counted only while titles of your own aren't parked.
     assert.deepEqual(partnerTitleChoices(options, f), [
-      { value: 'titled', count: 3 },
+      { value: 'titled', count: PARKED.titles ? 2 : 3 },
       { value: 'r9', count: 1 },
       { value: 'r8', count: 2 },
     ]);

@@ -1,5 +1,6 @@
 import nobleTitlesData from '../data/nobleTitles.json' with { type: 'json' };
 import { NON_BINARY } from './constants.ts';
+import { PARKED } from './parked.ts';
 import type { SimNode, SimTitle } from '../types/whiteboard.ts';
 
 /** The Noble career (Royalty & Legacy): its level is the sim's noble rank. */
@@ -105,13 +106,21 @@ export function withTreeTitle(titles: readonly SimTitle[] | undefined, tree: Sim
 }
 
 /**
+ * A title the board shows: while planning titles and titles of your own are
+ * parked (PARKED.titles), only the game's, from the save.
+ */
+export function titleShown(t: SimTitle): boolean {
+  return !PARKED.titles || !!t.game;
+}
+
+/**
  * The titles a sim holds now (no end day), highest rank first; unranked after
  * ranked, newest first. Planned titles only when asked: they aren't held yet.
  */
 export function currentTitles(n: Pick<SimNode, 'titles'>, withPlanned = false): SimTitle[] {
   return (n.titles ?? [])
     .map((t, i) => ({ t, i }))
-    .filter(({ t }) => t.to === undefined && (withPlanned || !t.planned))
+    .filter(({ t }) => titleShown(t) && t.to === undefined && (withPlanned || !t.planned))
     .sort((a, b) => (b.t.rank ?? -1) - (a.t.rank ?? -1) || b.i - a.i)
     .map(({ t }) => t);
 }

@@ -1,8 +1,11 @@
 /**
  * Features parked for now (user, Nov 28: they added clutter more than they
- * helped): photos and silhouettes on cards, nicknames, custom markers. Hidden
- * everywhere on the board, their editor sections and controls with them; what
- * a player entered stays in the board file and the autosave, so switching one
- * back on here brings it all back.
+ * helped): photos and silhouettes on cards, nicknames, custom markers. And
+ * (Nov 29) planning a noble title and titles of your own: the game lets a
+ * player name its noble titles themselves, so the board shows the game's
+ * titles from the save and nothing else. Hidden everywhere on the board,
+ * their editor sections and controls with them; what a player entered stays
+ * in the board file and the autosave, so switching one back on here brings
+ * it all back.
  */
-export const PARKED = { photos: true, nicknames: true, markers: true } as const;
+export const PARKED = { photos: true, nicknames: true, markers: true, titles: true } as const;

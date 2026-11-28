@@ -1,7 +1,8 @@
+import { PARKED } from './parked.ts';
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { NON_BINARY } from './constants.ts';
-import { cardTitle, currentTitles, gameNobleTitle, nobleTitle, titleSource, topTitle, withGameTitle, withTreeTitle } from './titles.ts';
+import { cardTitle, currentTitles, gameNobleTitle, nobleTitle, titleShown, titleSource, topTitle, withGameTitle, withTreeTitle } from './titles.ts';
 import type { SimTitle } from '../types/whiteboard.ts';
 
 describe('noble titles', () => {
@@ -67,7 +68,8 @@ describe('noble titles', () => {
       { title: 'Countess', rank: 5, game: 'career' },
     ];
     assert.equal(topTitle({ titles })?.title, 'Countess');
-    assert.deepEqual(currentTitles({ titles }).map((t) => t.title), ['Countess', 'Founder']);
+    // A title of your own ("Founder") shows only while such titles aren't parked.
+    assert.deepEqual(currentTitles({ titles }).map((t) => t.title), PARKED.titles ? ['Countess'] : ['Countess', 'Founder']);
     const nameOf = (id: string) => (id === 't' ? 'Tybalt Capp' : undefined);
     assert.equal(titleSource({ title: 'Lady', rank: 9, game: 'birth', via: 't' }, nameOf), 'As the child of Tybalt Capp, rank 9');
     assert.equal(titleSource({ title: 'Grand Duke', rank: 9, game: 'marriage', via: 'x' }, nameOf), 'By marriage, rank 9');
@@ -77,12 +79,28 @@ describe('noble titles', () => {
   it('shows a planned title as a plan until the game gives that rank, then the game’s stands', () => {
     const plan: SimTitle = { title: 'Duchess', rank: 8, planned: true };
     assert.equal(topTitle({ titles: [plan] }), undefined);
-    assert.equal(cardTitle({ titles: [plan] })?.title, 'Duchess');
+    // Planning titles is parked: the card shows no plan meanwhile.
+    assert.equal(cardTitle({ titles: [plan] })?.title, PARKED.titles ? undefined : 'Duchess');
     assert.equal(titleSource(plan, () => undefined), 'Planned, noble rank 8');
     // A lower rank from the game leaves the plan; that rank or higher fulfils it.
     assert.deepEqual(withGameTitle([plan], { title: 'Countess', rank: 5, game: 'career' }, 3), [plan, { title: 'Countess', rank: 5, game: 'career' }]);
     assert.deepEqual(withGameTitle([plan], { title: 'Grand Duchess', rank: 9, game: 'marriage', via: 'x' }, 3), [
       { title: 'Grand Duchess', rank: 9, game: 'marriage', via: 'x' },
     ]);
+  });
+});
+
+describe('titles while planning and your own are parked', () => {
+  it('shows only the game’s titles, keeping the rest', () => {
+    const titles: SimTitle[] = [
+      { title: 'Duchess', rank: 8, planned: true },
+      { title: 'High Priestess' },
+      { title: 'Lady', rank: 9, game: 'birth' },
+    ];
+    if (!PARKED.titles) return;
+    assert.deepEqual(currentTitles({ titles }, true).map((t) => t.title), ['Lady']);
+    assert.equal(cardTitle({ titles })?.title, 'Lady');
+    assert.equal(cardTitle({ titles: titles.slice(0, 2) }), undefined);
+    assert.deepEqual([titleShown(titles[0]!), titleShown(titles[1]!), titleShown(titles[2]!)], [false, false, true]);
   });
 });

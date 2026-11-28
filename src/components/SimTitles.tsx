@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { Trash } from '../icons.ts';
 import { calendarYear, dayWithYear, firstDayOfYear, parseYear, yearLabel } from '../lib/calendar.ts';
-import { TOP_NOBLE_RANK, nobleTitle, titleSource, titleText } from '../lib/titles.ts';
+import { TOP_NOBLE_RANK, nobleTitle, titleShown, titleSource, titleText } from '../lib/titles.ts';
+import { PARKED } from '../lib/parked.ts';
 import type { PlannerCalendar, SimTitle } from '../types/whiteboard.ts';
 
 /** A day or year as typed: a game day without a calendar, a calendar year (its first day) with one. */
@@ -22,6 +23,10 @@ function parseWhen(text: string, calendar: PlannerCalendar | null): number | nul
  * for their gender as the game does), shown as a plan until your save gives
  * it; and titles of your own, in your words, only on the board. The card
  * shows the highest held, or a plan's faded. Changes wait for Save.
+ *
+ * While planning and titles of your own are parked (PARKED.titles), only the
+ * game's titles show, to read: no Add a title, and nothing at all for a sim
+ * the game gives none.
  */
 export function SimTitles({
   titles,
@@ -87,21 +92,24 @@ export function SimTitles({
     setAdding(false);
   };
   const unit = calendar ? 'year' : 'day';
+  // Planning a title and titles of your own are parked: the game's titles only, to read, and none to add.
+  const shown = titles.map((t, i) => ({ t, i })).filter(({ t }) => titleShown(t));
+  if (PARKED.titles && !shown.length) return null;
   return (
     <section className="edtitles" aria-labelledby="edTitlesHead">
       <div className="edlabel">
         <span className="edlabel__text" id="edTitlesHead">
-          {titles.length ? `Titles · ${titles.length}` : 'Titles'}
+          {shown.length ? `Titles · ${shown.length}` : 'Titles'}
         </span>
-        {!adding && (
+        {!adding && !PARKED.titles && (
           <button type="button" className="edlink edtitles__open" onClick={() => setAdding(true)}>
             Add a title
           </button>
         )}
       </div>
-      {titles.length > 0 && (
+      {shown.length > 0 && (
         <ul className="edtitles__list">
-          {titles.map((t, i) => {
+          {shown.map(({ t, i }) => {
             const source = titleSource(t, nameOf);
             const span =
               t.from !== undefined && t.to !== undefined
@@ -140,7 +148,7 @@ export function SimTitles({
           })}
         </ul>
       )}
-      {adding && (
+      {adding && !PARKED.titles && (
         <div className="edtitles__form" role="group" aria-label="Add a title">
           {/* Two kinds, said first: one the game can give (a plan), or one only the board has. */}
           {nobles && (
