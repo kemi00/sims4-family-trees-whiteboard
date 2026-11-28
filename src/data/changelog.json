@@ -1,6 +1,11 @@
 {
  "entries": [
   {
+   "sha": "2dbdb4e",
+   "date": "2026-11-28",
+   "text": "A shorter Sim tab in the sim editor: the household now sits under the name on every tab, and pressing it opens its funds, Move and its plan. An empty bio waits behind an \"Add a bio\" link."
+  },
+  {
    "sha": "c1242c4",
    "date": "2026-11-28",
    "text": "Photos, nicknames and custom markers are parked for now: gone from the sim editor, the cards and View. Nothing you added is lost; they come back when they return."
