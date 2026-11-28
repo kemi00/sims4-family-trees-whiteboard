@@ -2,11 +2,25 @@ import { CARD_H, CARD_MIN_W, hasDied } from './constants.ts';
 import type { Edge, SimNode } from '../types/whiteboard.ts';
 
 /**
- * Which sims are Gen 1: the oldest known ancestors on the board, living or
- * passed away ('known'); or the oldest living sims, with the ancestors who
- * passed away above them, before Gen 1 ('living').
+ * Which sims are Gen 1: the oldest ancestors on the board, family-tree names
+ * too ('known', "Oldest in the tree"); or the oldest sims who had a life in
+ * the game, living or passed away, with the names only the family tree
+ * keeps above them, before Gen 1 ('sims', "Oldest sims"; see hadLife).
  */
-export type GenMode = 'known' | 'living';
+export type GenMode = 'known' | 'sims';
+
+/**
+ * A sim who had a life in the game, living or passed away: the save has
+ * them as a sim (their id, traits, aspiration, life stage), or they live on
+ * the board (a planned sim, a premade on a board with no save yet). A name
+ * only the game's family tree keeps (Cordelia Thebe II, "Unknown Behr"), and
+ * one passed away the board has no life for (lore typed in, the starter
+ * board's late townies), is not: they stand above the sims, before Gen 1.
+ * A cause of death is no sign either way: the family tree keeps that too.
+ */
+export function hadLife(n: Pick<SimNode, 'treeId' | 'saveSimId' | 'state'>): boolean {
+  return !n.treeId && (!!n.saveSimId || !hasDied(n.state));
+}
 
 /**
  * A generation row as drawn: its number (0 and below are before Gen 1), its
@@ -49,9 +63,11 @@ function parentsMap(edges: readonly Edge[]): Map<string, string[]> {
  * Generations by the user's rule: one more than the higher of a sim's
  * parents' (Gen 3 and Gen 1 parents: Gen 4), Gen 1 for a sim with no parents
  * on the board (a spouse who married in too, by their own line). Adoptive
- * parents count. In 'living' mode only living parents do: a living sim whose
- * parents passed away is Gen 1, and the passed-away ancestors get rows above,
- * numbered 0, -1, … by their own known generation.
+ * parents count. In 'sims' mode only parents who had a life in the game do
+ * (hadLife): Bella and Mortimer Goth, passed away, are Gen 1 and their
+ * daughter Cassandra Gen 2, while Mortimer's mother Cornelia, a name only in
+ * the family tree, gets a row above, numbered 0, -1 and so on by her own
+ * known generation.
  */
 export function generations(nodes: readonly SimNode[], edges: readonly Edge[], mode: GenMode): Map<string, number> {
   const parents = parentsMap(edges);
@@ -72,41 +88,41 @@ export function generations(nodes: readonly SimNode[], edges: readonly Edge[], m
   for (const n of nodes) out.set(n.id, known(n.id));
   if (mode === 'known') return out;
 
-  // Living mode. Who has a living descendant: those are ancestors, before Gen 1.
+  // Sims mode. Family-tree names with a sim below them: those are ancestors, before Gen 1.
   const children = new Map<string, string[]>();
   for (const [c, ps] of parents) for (const p of ps) children.set(p, [...(children.get(p) ?? []), c]);
-  const alive = (id: string) => {
+  const isSim = (id: string) => {
     const n = byId.get(id);
-    return !!n && !hasDied(n.state);
+    return !!n && hadLife(n);
   };
-  const livingBelow = new Map<string, boolean>();
-  const hasLivingBelow = (id: string, seen = new Set<string>()): boolean => {
-    const hit = livingBelow.get(id);
+  const simBelow = new Map<string, boolean>();
+  const hasSimBelow = (id: string, seen = new Set<string>()): boolean => {
+    const hit = simBelow.get(id);
     if (hit !== undefined) return hit;
     if (seen.has(id)) return false;
     seen.add(id);
-    const r = (children.get(id) ?? []).some((c) => ids.has(c) && (alive(c) || hasLivingBelow(c, seen)));
-    livingBelow.set(id, r);
+    const r = (children.get(id) ?? []).some((c) => ids.has(c) && (isSim(c) || hasSimBelow(c, seen)));
+    simBelow.set(id, r);
     return r;
   };
-  const livingAbove = new Map<string, boolean>();
-  const hasLivingAbove = (id: string, seen = new Set<string>()): boolean => {
-    const hit = livingAbove.get(id);
+  const simAbove = new Map<string, boolean>();
+  const hasSimAbove = (id: string, seen = new Set<string>()): boolean => {
+    const hit = simAbove.get(id);
     if (hit !== undefined) return hit;
     if (seen.has(id)) return false;
     seen.add(id);
-    const r = (parents.get(id) ?? []).some((p) => ids.has(p) && (alive(p) || hasLivingAbove(p, seen)));
-    livingAbove.set(id, r);
+    const r = (parents.get(id) ?? []).some((p) => ids.has(p) && (isSim(p) || hasSimAbove(p, seen)));
+    simAbove.set(id, r);
     return r;
   };
-  // Before Gen 1: the passed away with a living descendant and no living ancestor, and the
-  // passed away whose parents all sit before Gen 1 (a great-uncle). A late son of living
-  // elders is counted from his parents, like the living: never above them.
-  const before = new Set(nodes.filter((n) => hasDied(n.state) && hasLivingBelow(n.id) && !hasLivingAbove(n.id)).map((n) => n.id));
+  // Before Gen 1: family-tree names with a sim below them and none above, and family-tree
+  // names whose parents all sit before Gen 1 (a great-uncle). A name between two sims (a
+  // sim's parent the save forgot, their own parent a sim) is counted from their parents.
+  const before = new Set(nodes.filter((n) => !hadLife(n) && hasSimBelow(n.id) && !hasSimAbove(n.id)).map((n) => n.id));
   for (let grew = true; grew; ) {
     grew = false;
     for (const n of nodes) {
-      if (before.has(n.id) || !hasDied(n.state)) continue;
+      if (before.has(n.id) || hadLife(n)) continue;
       const ps = (parents.get(n.id) ?? []).filter((p) => ids.has(p));
       if (ps.length && ps.every((p) => before.has(p))) {
         before.add(n.id);
@@ -114,18 +130,18 @@ export function generations(nodes: readonly SimNode[], edges: readonly Edge[], m
       }
     }
   }
-  const living = new Map<string, number>();
+  const fromSims = new Map<string, number>();
   const gl = (id: string, seen = new Set<string>()): number => {
-    const hit = living.get(id);
+    const hit = fromSims.get(id);
     if (hit !== undefined) return hit;
     if (seen.has(id)) return 1;
     seen.add(id);
     const ps = (parents.get(id) ?? []).filter((p) => ids.has(p) && !before.has(p));
     const g = ps.length ? 1 + Math.max(...ps.map((p) => gl(p, seen))) : 1;
-    living.set(id, g);
+    fromSims.set(id, g);
     return g;
   };
-  // Each ancestor right above their highest child: a passed-away parent of a Gen 1 sim is Before Gen 1,
+  // Each ancestor right above their highest child: a family-tree parent of a Gen 1 sim is Before Gen 1,
   // their parent a row further up. A branch with no children sits a row under its parents.
   const above = new Map<string, number>();
   const rowOf = (id: string, seen: Set<string>): number => (before.has(id) ? rowBefore(id, seen) : gl(id));
@@ -138,7 +154,7 @@ export function generations(nodes: readonly SimNode[], edges: readonly Edge[], m
     const hasKids = (c: string) => (children.get(c) ?? []).some((k) => ids.has(k));
     const kids = (children.get(id) ?? []).filter((c) => ids.has(c) && (!before.has(c) || hasKids(c)));
     let r: number;
-    // A late parent of a Gen 3 sim (their partner living) sits in Gen 2, beside that partner.
+    // A family-tree parent of a Gen 3 sim (their partner a sim) sits in Gen 2, beside that partner.
     if (kids.length) r = Math.min(...kids.map((c) => rowOf(c, seen))) - 1;
     else {
       const ps = (parents.get(id) ?? []).filter((p) => before.has(p));

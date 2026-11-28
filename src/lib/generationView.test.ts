@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { familyTreeOf, genRailLines, genRailShown, generationLayout, generations } from './generationView.ts';
+import { familyTreeOf, genRailLines, genRailShown, generationLayout, generations, hadLife } from './generationView.ts';
 import { genTreeEdges, partnerVerts } from './genTreeLines.ts';
 import { hopD } from './routing.ts';
 import type { Edge, SimNode } from '../types/whiteboard.ts';
@@ -18,7 +18,7 @@ type P = [number, number];
  */
 function lineFaults(nodes: SimNode[], edges: Edge[]) {
   const byid = Object.fromEntries(nodes.map((n) => [n.id, n]));
-  const { nodes: laid, links } = generationLayout(nodes, edges, 'living');
+  const { nodes: laid, links } = generationLayout(nodes, edges, 'sims');
   const at = Object.fromEntries(laid.map((n) => [n.id, n]));
   const data = genTreeEdges(links, at, edges, new Set(edges.map((e) => e.id)), () => true);
   const ends = (ids: string[]) => new Set(ids.flatMap((id) => edges.filter((e) => e.id === id).flatMap((e) => [e.a, e.b])));
@@ -77,7 +77,7 @@ describe('generations', () => {
     parent('Mum', 'Adopted', { adopted: true }),
   ];
 
-  it('counts from the oldest known ancestors: one more than the higher parent', () => {
+  it('counts from the oldest in the tree: one more than the higher parent', () => {
     const g = generations(nodes, edges, 'known');
     assert.deepEqual(
       ['GreatGran', 'Gran', 'GreatUncle', 'Mum', 'InLaw', 'Kid', 'Elder', 'Baby', 'Adopted'].map((id) => g.get(id)),
@@ -85,17 +85,50 @@ describe('generations', () => {
     );
   });
 
-  it('counts from the oldest living, the passed-away ancestors and their branches before Gen 1', () => {
-    const g = generations(nodes, edges, 'living');
+  it('counts from the oldest sims, names the board has no life for and their branches before Gen 1', () => {
+    // Here the passed away are names only: no sim from a save, nothing the board lived with.
+    const g = generations(nodes, edges, 'sims');
     assert.deepEqual(
       ['GreatGran', 'Gran', 'GreatUncle', 'Mum', 'InLaw', 'Kid', 'Elder', 'Baby', 'Adopted'].map((id) => g.get(id)),
       [-1, 0, 0, 1, 1, 2, 1, 3, 2],
     );
   });
 
+  it('counts sims who passed away from Gen 1, the names only in the family tree above them', () => {
+    // Bella and Mortimer Goth lived in the game and passed away; Cassandra, an elder, has children.
+    // Mortimer's mother Cornelia is only a name in the game's family tree.
+    const lived = (id: string) => `s${id}`;
+    const fam = [
+      sim('Cornelia', { state: 'Deceased', age: 'Unknown', treeId: '9001' }),
+      sim('Mortimer', { state: 'Deceased', age: 'Elder', saveSimId: lived('M') }),
+      sim('Bella', { state: 'Deceased', age: 'Elder', saveSimId: lived('B') }),
+      sim('Cassandra', { age: 'Elder', saveSimId: lived('C') }),
+      sim('Kid', { age: 'Young Adult', saveSimId: lived('K') }),
+      sim('Baby', { age: 'Unknown', added: true }),
+    ];
+    const e: Edge[] = [
+      parent('Cornelia', 'Mortimer'),
+      parent('Mortimer', 'Cassandra'),
+      parent('Bella', 'Cassandra'),
+      parent('Cassandra', 'Kid'),
+      parent('Kid', 'Baby'),
+    ];
+    const g = generations(fam, e, 'sims');
+    assert.deepEqual(['Cornelia', 'Mortimer', 'Bella', 'Cassandra', 'Kid', 'Baby'].map((id) => g.get(id)), [0, 1, 1, 2, 3, 4]);
+    // Counted in the tree, Cornelia is Gen 1.
+    assert.equal(generations(fam, e, 'known').get('Cassandra'), 3);
+  });
+
+  it('tells a sim from a name: the save has them, or they live on the board', () => {
+    assert.equal(hadLife({ state: 'Deceased', saveSimId: '1' }), true);
+    assert.equal(hadLife({ state: 'Sim' }), true);
+    assert.equal(hadLife({ state: 'Deceased', treeId: '7' }), false);
+    assert.equal(hadLife({ state: 'Deceased' }), false);
+  });
+
   it('lays rows top to bottom, a child under its parents and partners side by side', () => {
     const marriage: Edge = { id: 'm', a: 'Mum', b: 'InLaw', type: 'marriage' };
-    const { nodes: laid, rows } = generationLayout([...nodes, sim('Rex', { species: 'Dog' })], [...edges, marriage], 'living');
+    const { nodes: laid, rows } = generationLayout([...nodes, sim('Rex', { species: 'Dog' })], [...edges, marriage], 'sims');
     assert.deepEqual(rows.map((r) => r.label), ['2 generations before Gen 1', 'Before Gen 1', 'Gen 1', 'Gen 2', 'Gen 3', 'Pets']);
     const at = new Map(laid.map((n) => [n.id, n]));
     assert.equal(at.get('Mum')!.y, at.get('InLaw')!.y);
@@ -105,17 +138,17 @@ describe('generations', () => {
     assert.equal(at.get('Rex')!.y, rows.at(-1)!.y);
   });
 
-  it('keeps a late parent beside their living partner, not above Gen 1', () => {
+  it('keeps a family-tree parent beside their partner who is a sim, not above Gen 1', () => {
     const fam = [sim('Gran'), sim('Mum'), sim('LateDad', { state: 'Deceased' }), sim('Kid', { age: 'Child' })];
     const e: Edge[] = [parent('Gran', 'Mum'), parent('Mum', 'Kid'), parent('LateDad', 'Kid')];
-    const g = generations(fam, e, 'living');
+    const g = generations(fam, e, 'sims');
     assert.deepEqual(['Gran', 'Mum', 'LateDad', 'Kid'].map((id) => g.get(id)), [1, 2, 2, 3]);
   });
 
-  it('counts a late son of living elders from his parents, never above them', () => {
+  it('counts a family-tree son of sims from his parents, never above them', () => {
     const fam = [sim('Eleanor', { age: 'Elder' }), sim('Ekram', { age: 'Elder' }), sim('LateSon', { state: 'Deceased' }), sim('Rohan', { age: 'Teen' })];
     const e: Edge[] = [parent('Eleanor', 'LateSon'), parent('Ekram', 'LateSon'), parent('LateSon', 'Rohan')];
-    const g = generations(fam, e, 'living');
+    const g = generations(fam, e, 'sims');
     assert.deepEqual(['Eleanor', 'Ekram', 'LateSon', 'Rohan'].map((id) => g.get(id)), [1, 1, 2, 3]);
   });
 
@@ -305,7 +338,7 @@ describe('generations', () => {
       ...['R3', 'R4'].flatMap((k) => [parent('R1', k), parent('L2', k)]),
       ...['L3', 'L4'].flatMap((k) => [parent('L1', k), parent('R2', k)]),
     ];
-    for (const mode of ['living', 'known'] as const) {
+    for (const mode of ['sims', 'known'] as const) {
       const { links, nodes } = generationLayout(fam, e, mode);
       const at = Object.fromEntries(nodes.map((n) => [n.id, n.x]));
       // Each couple stands under the parents whose name their children carry: the Behrs standing over

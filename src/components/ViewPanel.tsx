@@ -13,8 +13,8 @@ const LINKS: { view: LinksView; label: string; note: string }[] = [
   { view: 'none', label: 'None', note: 'Only a highlighted family’s lines show' },
 ];
 const GEN_ONE: { mode: GenMode; label: string; note: string }[] = [
-  { mode: 'living', label: 'Oldest living', note: 'Ancestors who passed away sit above Gen 1' },
-  { mode: 'known', label: 'Oldest known', note: 'The oldest ancestors on the board are Gen 1' },
+  { mode: 'sims', label: 'Oldest sims', note: 'Sims your game had, living or passed away. Names only in the family tree sit above Gen 1.' },
+  { mode: 'known', label: 'Oldest in the tree', note: 'The oldest ancestors on the board are Gen 1, family-tree names too.' },
 ];
 
 /** One choice of a few, side by side: the one picked stands out white. */
@@ -70,7 +70,7 @@ export function ViewPanel({ wb, onClose, onOrganise }: { wb: WhiteboardApi; onCl
           { value: 'board', label: 'By household' },
           { value: 'gen', label: 'By generation' },
         ]}
-        onPick={(v) => arrange(v === 'gen' ? 'living' : null)}
+        onPick={(v) => arrange(v === 'gen' ? 'sims' : null)}
       />
       {gen ? (
         <>

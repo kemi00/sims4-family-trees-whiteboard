@@ -369,7 +369,8 @@ const GEN_VIEW_KEY = 'board-gen-view';
 function readGenView(): GenMode | null {
   try {
     const v = localStorage.getItem(GEN_VIEW_KEY);
-    return v === 'known' || v === 'living' ? v : null;
+    // 'living' was "Oldest living", which "Oldest sims" took the place of.
+    return v === 'known' || v === 'sims' ? v : v === 'living' ? 'sims' : null;
   } catch {
     return null;
   }
@@ -843,7 +844,8 @@ export function useWhiteboard() {
 
   /**
    * The generation view (item 15): every card in a row by generation, Gen 1
-   * the oldest known ancestors or the oldest living. A view only: the board's
+   * the oldest ancestors in the tree or the oldest sims who had a life in the
+   * game (GenMode). A view only: the board's
    * own arrangement stays as it is, and cards don't move by hand there.
    */
   const [genView, setGenViewState] = useState<GenMode | null>(readGenView);
@@ -886,7 +888,7 @@ export function useWhiteboard() {
   const showFamilyByGeneration = useCallback(
     (id: string, view?: { w: number; h: number }) => {
       setGenFamily((cur) => ({ id, back: cur ? cur.back : genView }));
-      if (!genView) setGenView('living');
+      if (!genView) setGenView('sims');
       trackAction('/action/generations/family');
       // The view glides to the family once its cards are in their rows, clear of the banner.
       if (view) {
