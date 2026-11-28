@@ -1,6 +1,11 @@
 {
  "entries": [
   {
+   "sha": "0cd59c6",
+   "date": "2026-11-28",
+   "text": "The partner finder now works for planned babies: they get suggestions from other babies not born yet, infants and toddlers. Relatives found by name say how they are related, like \"first cousin\" or \"second cousin\"."
+  },
+  {
    "sha": "8b41377",
    "date": "2026-11-28",
    "text": "The household menu in the sim editor now looks and works like a menu: a floating list with an icon on each choice, the funds on top."
