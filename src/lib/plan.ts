@@ -23,6 +23,31 @@ export function isPlannedSim(n: Pick<SimNode, 'added' | 'saveSimId'>): boolean {
 /** The life stage of a planned sim that is not in the game yet. */
 export const NOT_YET_AGE = 'Unknown';
 
+/**
+ * Planned children: those not born yet ("Not born yet" rather than "Age
+ * not set"), with parents or planned born with none; and those adopted,
+ * by their adopters or planned adopted with none. Neither is a sim moving in.
+ */
+export function plannedChildren(nodes: readonly SimNode[], edges: readonly Edge[]): { unborn: Set<string>; adopted: Set<string> } {
+  const planned = new Map(nodes.filter(isPlannedSim).map((n) => [n.id, n]));
+  const links = new Map<string, { born: number; adopted: number }>();
+  for (const e of edges) {
+    if (e.type !== 'parent' || !planned.has(e.b)) continue;
+    const l = links.get(e.b) ?? { born: 0, adopted: 0 };
+    if (e.adopted) l.adopted++;
+    else l.born++;
+    links.set(e.b, l);
+  }
+  const unborn = new Set<string>();
+  const adopted = new Set<string>();
+  for (const [id, n] of planned) {
+    const l = links.get(id);
+    if (n.arrives === 'adopted' || (l && !l.born && l.adopted)) adopted.add(id);
+    else if (n.arrives === 'born' || l) unborn.add(id);
+  }
+  return { unborn, adopted };
+}
+
 /** A gender the plan leaves open. */
 export const GENDER_NOT_KNOWN = '-';
 

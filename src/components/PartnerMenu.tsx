@@ -5,7 +5,7 @@ import { dynastyNames } from '../lib/generations.ts';
 import { dynastyRiskMap } from '../lib/dynastyMenu.ts';
 import { SimCard } from './SimCard.tsx';
 import { useFitMenuInStage } from '../hooks/useFitMenuInStage.ts';
-import { cardName } from '../lib/plan.ts';
+import { cardName, plannedChildren } from '../lib/plan.ts';
 import {
   coupleLine,
   couplesNow,
@@ -15,11 +15,13 @@ import {
   partnerCounts,
   partnerOptions,
   partnerSearch,
+  partnerStage,
   partnerWorlds,
   type PartnerFilters,
   partnerMarkerCounts,
   partnerTitleChoices,
   type PartnerRelation,
+  UNBORN_STAGE,
 } from '../lib/partners.ts';
 import { withoutSecretLinks } from '../lib/secrets.ts';
 import { NOT_IN_WORLD } from '../lib/constants.ts';
@@ -58,6 +60,7 @@ const GENDERS = ['Female', 'Male', 'Non-Binary'] as const;
 
 /** A life stage as the Age menu says it: "Young adults". */
 const STAGE_PLURAL: Record<string, string> = {
+  [UNBORN_STAGE]: 'Not born yet',
   Infant: 'Infants',
   Toddler: 'Toddlers',
   Child: 'Children',
@@ -142,12 +145,14 @@ export function PartnerMenu({ menu, nodes, byid, edges, saveGame, onChoice, onPi
   );
   /** Who each sim is with, as the board shows it: with secrets hidden, a secret romance isn't there. */
   const couples = useMemo(() => couplesNow(nodes, hideSecrets ? withoutSecretLinks(edges) : edges), [nodes, edges, hideSecrets]);
-  const band = me ? (partnerBand(me.age) ?? []) : [];
+  /** Planned children not born yet: their place in the Life stage menu, and on their cards. */
+  const unborn = useMemo(() => plannedChildren(nodes, edges).unborn, [nodes, edges]);
+  const myStage = me ? partnerStage(me, unborn) : '';
+  const band = partnerBand(myStage) ?? [];
   const base: PartnerFilters = { stage: '', gender, relation, world, housedOnly, title, marker };
   const stageCounts = partnerCounts(options, base, 'stage');
   // Their own stage until another is picked, or the first with anyone in it.
-  const stage =
-    stagePick ?? (me && stageCounts.get(me.age) ? me.age : (band.find((st) => stageCounts.get(st)) ?? me?.age ?? ''));
+  const stage = stagePick ?? (stageCounts.get(myStage) ? myStage : (band.find((st) => stageCounts.get(st)) ?? myStage));
   const filters: PartnerFilters = { ...base, stage };
   const relationCounts = partnerCounts(options, filters, 'relation');
   const worldCounts = partnerCounts(options, filters, 'world');
@@ -163,8 +168,8 @@ export function PartnerMenu({ menu, nodes, byid, edges, saveGame, onChoice, onPi
   );
   /** What the list shows: every match for a name, else the filtered partners, the first few until Show more. */
   const shown = searching
-    ? hits.map((h) => ({ id: h.id, candidate: h.candidate, related: h.related }))
-    : (all ? listed : listed.slice(0, SHOWN)).map((o) => ({ id: o.id, candidate: o.candidate, related: false }));
+    ? hits.map((h) => ({ id: h.id, candidate: h.candidate, related: h.related, kin: h.kin }))
+    : (all ? listed : listed.slice(0, SHOWN)).map((o) => ({ id: o.id, candidate: o.candidate, related: false, kin: o.candidate.kin }));
   // Nothing stays lit once the menu closes (the latest onHover, not the first).
   const hoverRef = useRef(onHover);
   useEffect(() => {
@@ -299,6 +304,7 @@ export function PartnerMenu({ menu, nodes, byid, edges, saveGame, onChoice, onPi
               reset();
             }}
           >
+            {band.length === 0 && <option value={stage}>No life stage</option>}
             {band.map((st) => (
               <option key={st} value={st}>{`${STAGE_PLURAL[st] ?? st} (${stageCounts.get(st) ?? 0})`}</option>
             ))}
@@ -419,7 +425,10 @@ export function PartnerMenu({ menu, nodes, byid, edges, saveGame, onChoice, onPi
               reset();
             }}
           />
-          <span>Second cousins and further too</span>
+          <span>
+            Second cousins and further too
+            <small>Siblings’ grandchildren are second cousins</small>
+          </span>
         </label>
       </fieldset>
       {shown.length > 0 ? (
@@ -446,7 +455,8 @@ export function PartnerMenu({ menu, nodes, byid, edges, saveGame, onChoice, onPi
                     dynasties={dynasties}
                     risks={risks}
                     related={h.related}
-                    {...(h.candidate?.kin ? { kin: h.candidate.kin } : {})}
+                    {...(h.kin ? { kin: h.kin } : {})}
+                    {...(!h.candidate && unborn.has(h.id) ? { what: UNBORN_STAGE } : {})}
                     markerDefs={markers}
                     couples={coupleLine(couples.get(h.id), nameOf)}
                   />
@@ -457,7 +467,11 @@ export function PartnerMenu({ menu, nodes, byid, edges, saveGame, onChoice, onPi
         </ul>
       ) : (
         <p className="pmenu__empty">
-          {searching ? `No sim matches “${query.trim()}”.` : 'No one left with these filters: try another world or relationship.'}
+          {searching
+            ? `No sim matches “${query.trim()}”.`
+            : band.length === 0
+              ? `${name} has no life stage yet. Give them one in their editor to see partners here, or find anyone by name.`
+              : 'No one left with these filters: try another world or relationship.'}
         </p>
       )}
       {!searching && listed.length > SHOWN && (
@@ -468,7 +482,7 @@ export function PartnerMenu({ menu, nodes, byid, edges, saveGame, onChoice, onPi
       <p className="pmenu__hint">
         {searching
           ? `Every sim named like “${query.trim()}”, at any age, in any world, family too. Clear the name for the filters.`
-          : 'Closest in age first, older or younger; then A to Z. Point at one to light them up on the board, or click them there.'}
+          : `${myStage === UNBORN_STAGE ? 'Others not born yet first, then the youngest' : 'Closest in age first, older or younger'}; then A to Z. Point at one to light them up on the board, or click them there.`}
       </p>
     </div>
   );

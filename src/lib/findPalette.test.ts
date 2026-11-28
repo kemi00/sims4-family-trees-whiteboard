@@ -51,6 +51,13 @@ describe('search', () => {
     assert.equal(findResults('goth', board)[1]!.items[0]!.detail, 'Dynasty · 2 sims');
   });
 
+  it('says a planned baby is not born yet, and leaves an unknown age out', () => {
+    const baby = sim('baby', 'Lilith', 'Goth', 'Willow Creek||Goth', { age: 'Unknown', added: true });
+    const ghost = sim('ghost', 'Lillian', 'Goth', 'Willow Creek||Goth', { age: 'Unknown' });
+    const found = findResults('lil', { ...board, visibleNodes: [baby, ghost], unborn: new Set(['baby']) })[0]!.items;
+    assert.deepEqual(found.map((i) => i.detail), ['Not born yet · Goth household · Willow Creek', 'Goth household · Willow Creek']);
+  });
+
   it('tells two households of one name apart by where they are', () => {
     const [homes] = findResults('alto', board);
     assert.deepEqual(homes!.items.map((i) => i.detail), ['The Pinnacles · Del Sol Valley · 1 sim', 'Spire · Ondarion · 1 sim']);

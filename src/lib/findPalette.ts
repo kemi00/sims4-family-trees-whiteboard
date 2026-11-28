@@ -2,6 +2,7 @@ import { PARKED } from './parked.ts';
 import { dynastyKey, dynastyLabelText, type DynastyName } from './generations.ts';
 import { cardName, isPlannedSim } from './plan.ts';
 import { isUnhousedGid } from './unhoused.ts';
+import { stageWord } from './simList.ts';
 import { isPet } from './utils.ts';
 import type { Group, SimNode, World } from '../types/whiteboard.ts';
 
@@ -62,6 +63,8 @@ export function findResults(
     groups: readonly Group[];
     visibleNodes: readonly SimNode[];
     dynastyNames?: ReadonlyMap<string, DynastyName>;
+    /** Planned children not born yet: "Not born yet" in place of a life stage. */
+    unborn?: ReadonlySet<string>;
   },
   actions: readonly FindAction[] = [],
 ): FindGroup[] {
@@ -85,8 +88,8 @@ export function findResults(
     const names = [`${n.first} ${n.sur}`, ...(n.marriedSur ? [`${n.first} ${n.marriedSur}`] : []), ...(isPlannedSim(n) ? [cardName(n)] : []), ...(!PARKED.nicknames && n.nick?.trim() ? [`${n.nick.trim()} ${n.sur}`] : [])];
     const best = Math.min(...names.map((s) => rank(s.trim(), q)).map((r) => (r < 0 ? 9 : r)));
     if (best === 9) return;
-    const kind = isPet(n) ? (n.species ?? 'Pet') : n.age;
-    add('sim', best, at, { kind: 'sim', key: n.id, label: cardName(n), detail: `${kind} · ${homeOf(n)}` });
+    const kind = stageWord(n, !!board.unborn?.has(n.id));
+    add('sim', best, at, { kind: 'sim', key: n.id, label: cardName(n), detail: [kind, homeOf(n)].filter(Boolean).join(' · ') });
   });
 
   const count = new Map<string, number>();

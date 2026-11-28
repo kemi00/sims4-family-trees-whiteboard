@@ -836,6 +836,7 @@ export default function App() {
             groups={wb.groups}
             visibleNodes={wb.visibleNodes}
             dynastyNames={wb.dynastyNames}
+            unborn={wb.plannedChildIds}
             actions={findActions}
             onGo={goFound}
             onClose={() => setFindOpen(false)}

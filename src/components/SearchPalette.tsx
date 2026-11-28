@@ -11,6 +11,8 @@ type Props = {
   groups: readonly Group[];
   visibleNodes: readonly SimNode[];
   dynastyNames: ReadonlyMap<string, DynastyName>;
+  /** Planned children not born yet, said so on their line. */
+  unborn: ReadonlySet<string>;
   actions: readonly FindAction[];
   onGo: (result: FindResult) => void;
   onClose: () => void;
@@ -60,7 +62,7 @@ function rememberFound(r: FindResult): void {
  * finds, grouped, with where it is; ↑ and ↓ to choose, Enter to go, Esc
  * to close. With nothing typed: where you went last, and things to do.
  */
-export function SearchPalette({ worlds, groups, visibleNodes, dynastyNames, actions, onGo, onClose }: Props) {
+export function SearchPalette({ worlds, groups, visibleNodes, dynastyNames, unborn, actions, onGo, onClose }: Props) {
   const [query, setQuery] = useState('');
   const [active, setActive] = useState(0);
   const { ref: inputRef, text: hint } = useFittingPlaceholder(HINTS);
@@ -74,7 +76,7 @@ export function SearchPalette({ worlds, groups, visibleNodes, dynastyNames, acti
   }, [inputRef]);
 
   const groupsShown: FindGroup[] = useMemo(() => {
-    if (query.trim()) return findResults(query, { worlds, groups, visibleNodes, dynastyNames }, actions);
+    if (query.trim()) return findResults(query, { worlds, groups, visibleNodes, dynastyNames, unborn }, actions);
     // Nothing typed: where you went last, still on the board, then things to do.
     const sims = new Set(visibleNodes.map((n) => n.id));
     const gids = new Set(visibleNodes.map((n) => n.gid));
@@ -98,7 +100,7 @@ export function SearchPalette({ worlds, groups, visibleNodes, dynastyNames, acti
         more: 0,
       },
     ];
-  }, [query, worlds, groups, visibleNodes, dynastyNames, actions]);
+  }, [query, worlds, groups, visibleNodes, dynastyNames, unborn, actions]);
   const flat = groupsShown.flatMap((g) => g.items);
   const at = Math.min(active, Math.max(0, flat.length - 1));
   const optionId = (i: number) => `${id}-opt-${i}`;

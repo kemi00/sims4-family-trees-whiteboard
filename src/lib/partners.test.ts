@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import type { Edge, SimNode, SimLife } from '../types/whiteboard.ts';
-import { bloodRelatives, coupleLine, couplesNow, filterPartners, gapText, livesApart, moveInChoices, partnerCandidates, partnerCounts, partnerOptions, partnerSearch, partnerWorlds, kinship, cousinText, isFarKin, partnerTitleChoices, partnerMarkerCounts } from './partners.ts';
+import { bloodRelatives, kinText, partnerStage, UNBORN_STAGE, coupleLine, couplesNow, filterPartners, gapText, livesApart, moveInChoices, partnerCandidates, partnerCounts, partnerOptions, partnerSearch, partnerWorlds, kinship, cousinText, isFarKin, partnerTitleChoices, partnerMarkerCounts } from './partners.ts';
 import { NOT_IN_WORLD } from './constants.ts';
 import { unhousedGid } from './unhoused.ts';
 
@@ -269,5 +269,89 @@ describe('kin and standing in the ♥ finder', () => {
     assert.deepEqual(filterPartners(options, { ...f, title: 'r8' }).map((o) => o.id).sort(), ['Duke', 'Lady']);
     assert.deepEqual([...partnerMarkerCounts(options, f)].sort(), [['illegitimate', 1], ['wealthy', 2]]);
     assert.deepEqual(filterPartners(options, { ...f, marker: 'wealthy', title: 'titled' }).map((o) => o.id), ['Lady']);
+  });
+});
+
+describe('planned children not born yet', () => {
+  const home = { gid: 'W||Behr', world: 'W' };
+  const planned = (id: string, extra: Partial<SimNode> = {}) => sim(id, 'Unknown', { ...home, added: true, gender: '-', ...extra });
+  // Candy and Yuki are sisters; P1 and P2 are Candy's planned children, Y1 Yuki's.
+  // G1 (P2's) and G2 (Y1's) are second cousins. S1 is no one's kin.
+  const nodes = [
+    sim('Candy', 'Young Adult', { life: life('Young Adult', 4) }),
+    sim('Yuki', 'Young Adult', { life: life('Young Adult', 2) }),
+    planned('P1'),
+    planned('P2'),
+    planned('Y1'),
+    planned('G1'),
+    planned('G2'),
+    planned('S1', { arrives: 'born' }),
+    planned('Newcomer'),
+    sim('Inf', 'Infant', { ...home, life: life('Infant', 1) }),
+    sim('Tod', 'Toddler', home),
+    sim('Ch', 'Child', home),
+  ];
+  const edges = [
+    parent('Mum', 'Candy'),
+    parent('Mum', 'Yuki'),
+    parent('Candy', 'P1'),
+    parent('Candy', 'P2'),
+    parent('Yuki', 'Y1'),
+    parent('P2', 'G1'),
+    parent('Y1', 'G2'),
+  ];
+
+  it('is a stage of its own, with infants and toddlers', () => {
+    const unborn = new Set(['P1']);
+    assert.equal(partnerStage(nodes[2]!, unborn), UNBORN_STAGE);
+    assert.equal(partnerStage(nodes[0]!, unborn), 'Young Adult');
+    // A planned sim moving in has no stage yet, and so no partners suggested.
+    assert.deepEqual(partnerCandidates({ id: 'Newcomer', nodes, edges }), []);
+  });
+
+  it('is suggested others not born yet first, then the youngest, never a gap', () => {
+    const list = partnerCandidates({ id: 'P2', nodes, edges });
+    // P1 is a sibling and Y1 a first cousin; G1 their child; G2 a cousin's child.
+    assert.deepEqual(list.map((c) => c.id), ['S1', 'Inf', 'Tod']);
+    assert.deepEqual(list.map(gapText), ['Not born yet', 'Infant', 'Toddler']);
+  });
+
+  it('is suggested to infants and toddlers, after the born closest in age', () => {
+    const list = partnerCandidates({ id: 'Tod', nodes, edges });
+    assert.deepEqual(list.map((c) => c.id), ['Inf', 'G1', 'G2', 'P1', 'P2', 'S1', 'Y1']);
+    assert.equal(gapText(list[1]!), 'Not born yet');
+    assert.equal(partnerOptions({ id: 'Tod', nodes, edges }).find((o) => o.id === 'G1')!.stage, UNBORN_STAGE);
+  });
+
+  it('meets a second cousin when the finder lets kin in', () => {
+    const list = partnerCandidates({ id: 'G1', nodes, edges, farKin: true });
+    assert.deepEqual(list.filter((c) => c.kin).map((c) => [c.id, c.kin]), [['G2', 'second cousin']]);
+  });
+});
+
+describe('kin words', () => {
+  const k = (up: number, down: number, gender = 'Female') => kinText({ up, down }, gender);
+
+  it('names each relative from the sim’s side, by their gender', () => {
+    assert.deepEqual(
+      [k(0, 1), k(0, 2, 'Male'), k(0, 3), k(1, 0, 'Male'), k(2, 0), k(3, 0)],
+      ['daughter', 'grandson', 'great-granddaughter', 'father', 'grandmother', 'great-grandmother'],
+    );
+    assert.deepEqual([k(1, 1), k(1, 2, 'Male'), k(1, 3), k(2, 1, 'Male'), k(3, 1)], ['sister', 'nephew', 'great-niece', 'uncle', 'great-aunt']);
+    assert.deepEqual([k(2, 2), k(2, 3), k(3, 3)], ['first cousin', 'first cousin once removed', 'second cousin']);
+  });
+
+  it('uses neutral words for anyone not Female or Male', () => {
+    assert.deepEqual(
+      [k(0, 1, 'Non-Binary'), k(1, 0, '-'), k(1, 1, 'Non-Binary'), k(1, 2, 'Non-Binary'), k(1, 3, 'Non-Binary'), k(2, 1, 'Non-Binary'), k(3, 1, 'Non-Binary')],
+      ['child', 'parent', 'sibling', 'sibling’s child', 'sibling’s grandchild', 'parent’s sibling', 'grandparent’s sibling'],
+    );
+  });
+
+  it('says how a relative found by name is related', () => {
+    const nodes = ['Me', 'Sis', 'Cousin', 'Aunt'].map((id) => sim(id, 'Young Adult', { sur: 'Behr', life: life('Young Adult', 4) }));
+    const edges = [parent('Mum', 'Me'), parent('Mum', 'Sis'), parent('Gran', 'Mum'), parent('Gran', 'Aunt'), parent('Aunt', 'Cousin')];
+    const hits = partnerSearch({ id: 'Me', nodes, edges, query: 'Behr' });
+    assert.deepEqual(hits.map((h) => [h.id, h.kin]).sort(), [['Aunt', 'aunt'], ['Cousin', 'first cousin'], ['Sis', 'sister']]);
   });
 });

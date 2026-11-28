@@ -1,7 +1,7 @@
 import { DECEASED_STATE, NOT_IN_WORLD } from './constants.ts';
 import { approxLifeDays, lifeDays, scaleOf } from './lifeClock.ts';
 import { isUnhousedGid } from './unhoused.ts';
-import { cardName } from './plan.ts';
+import { NOT_YET_AGE, cardName, plannedChildren } from './plan.ts';
 import { edgeSourceOf, endedByPassing, fold } from './utils.ts';
 import { isOngoingCouple } from './coupleStory.ts';
 import { currentTitles, rankOf } from './titles.ts';
@@ -110,6 +110,35 @@ export function cousinText(k: { up: number; down: number }): string {
   return `${nth} cousin${times}`;
 }
 
+/** "great-" n times: "great-great-" for two. */
+const greats = (n: number) => 'great-'.repeat(Math.max(0, n));
+
+/**
+ * What a relative is to the sim, by their closest shared ancestor
+ * (kinship): "mother", "grandson", "sister", "aunt", "great-niece",
+ * "first cousin once removed". The relative's own gender picks the word
+ * when it is Female or Male; anyone else gets a neutral one ("parent",
+ * "sibling", "parent’s sibling", "sibling’s child").
+ */
+export function kinText(k: { up: number; down: number }, gender: string): string {
+  const g = (female: string, male: string, other: string) => (gender === 'Female' ? female : gender === 'Male' ? male : other);
+  const { up, down } = k;
+  // They descend from the sim.
+  if (up === 0) return down === 1 ? g('daughter', 'son', 'child') : greats(down - 2) + g('granddaughter', 'grandson', 'grandchild');
+  // The sim descends from them.
+  if (down === 0) return up === 1 ? g('mother', 'father', 'parent') : greats(up - 2) + g('grandmother', 'grandfather', 'grandparent');
+  if (up === 1 && down === 1) return g('sister', 'brother', 'sibling');
+  // A sibling's child or further down.
+  if (up === 1) {
+    return down === 2 ? g('niece', 'nephew', 'sibling’s child') : g(`${greats(down - 2)}niece`, `${greats(down - 2)}nephew`, `sibling’s ${greats(down - 3)}grandchild`);
+  }
+  // A sibling of a parent or further up.
+  if (down === 1) {
+    return g(`${greats(up - 2)}aunt`, `${greats(up - 2)}uncle`, `${up === 2 ? 'parent' : `${greats(up - 3)}grandparent`}’s sibling`);
+  }
+  return cousinText(k);
+}
+
 export type PartnerCandidate = {
   id: string;
   /** Normal-lifespan days between their place in life and the sim's. */
@@ -123,19 +152,35 @@ export type PartnerCandidate = {
   taken: boolean;
   /** Kin too far to count as blood here ("second cousin"), when the finder lets them in. */
   kin?: string;
+  /**
+   * Said in place of the age gap when one of the two is not born yet, so
+   * no gap is known: "Not born yet" for them, or their life stage now.
+   */
+  unknownGap?: string;
 };
+
+/** A planned child's place in the finder's Life stage menu, before it has a stage. */
+export const UNBORN_STAGE = 'Not born yet';
 
 /**
  * Who is suggested to whom: grown-ups (young adults, adults and elders) to
- * each other, teens to teens, children to children, and infants and
- * toddlers together. A newborn is an infant.
+ * each other, teens to teens, children to children, and planned children
+ * not born yet, infants and toddlers together. A newborn is an infant.
  */
 export const PARTNER_BANDS: readonly (readonly string[])[] = [
   ['Young Adult', 'Adult', 'Elder'],
   ['Teen'],
   ['Child'],
-  ['Infant', 'Toddler'],
+  [UNBORN_STAGE, 'Infant', 'Toddler'],
 ];
+
+/**
+ * A sim's life stage as the finder sorts them: UNBORN_STAGE for a planned
+ * child with no stage yet (`unborn` is plannedChildren's), else their own.
+ */
+export function partnerStage(n: Pick<SimNode, 'id' | 'age'>, unborn: ReadonlySet<string>): string {
+  return unborn.has(n.id) && (!n.age || n.age === NOT_YET_AGE) ? UNBORN_STAGE : n.age;
+}
 
 /** The life stages a sim of `age` is suggested partners from; none for an unknown age. */
 export function partnerBand(age: string): readonly string[] | undefined {
@@ -188,6 +233,11 @@ export function placeInLife(n: SimNode): { days: number; approx: boolean } | nul
  * stages (PARTNER_BANDS). `gender` narrows to one gender, `housedOnly`
  * leaves out sims with no home (hasNoHome), and `limit` keeps the closest
  * few (all by default).
+ *
+ * A planned child not born yet counts as a newborn for the order: for one,
+ * others not born yet come first, then the youngest; for an infant or a
+ * toddler, those not born yet come after the born closest in age. Its gap
+ * is never said, since no one knows when it is born (unknownGap).
  */
 export function partnerCandidates(opts: {
   id: string;
@@ -204,9 +254,13 @@ export function partnerCandidates(opts: {
 }): PartnerCandidate[] {
   const focus = opts.nodes.find((n) => n.id === opts.id);
   if (!focus || focus.species) return [];
-  const band = partnerBand(focus.age);
-  const me = placeInLife(focus);
+  const { unborn } = plannedChildren(opts.nodes, opts.edges);
+  // Not born yet: a newborn's place, a guess.
+  const place = (n: SimNode) => (unborn.has(n.id) && partnerStage(n, unborn) === UNBORN_STAGE ? { days: 0, approx: true } : placeInLife(n));
+  const band = partnerBand(partnerStage(focus, unborn));
+  const me = place(focus);
   if (!band || !me) return [];
+  const meUnborn = partnerStage(focus, unborn) === UNBORN_STAGE;
   const blood = bloodRelatives(focus.id, opts.edges);
   const married = new Set<string>();
   const romance = new Set<string>();
@@ -235,11 +289,13 @@ export function partnerCandidates(opts: {
     }
     if (married.has(n.id) && !opts.includeMarried) continue;
     if (opts.gender && n.gender !== opts.gender) continue;
-    if (!band.includes(n.age)) continue;
+    const stage = partnerStage(n, unborn);
+    if (!band.includes(stage)) continue;
     if (opts.housedOnly && hasNoHome(n)) continue;
-    const them = placeInLife(n);
+    const them = place(n);
     if (!them) continue;
     const diff = them.days - me.days;
+    const unknownGap = stage === UNBORN_STAGE ? UNBORN_STAGE : meUnborn ? stage : undefined;
     out.push({
       id: n.id,
       gap: Math.abs(diff),
@@ -248,6 +304,7 @@ export function partnerCandidates(opts: {
       ...(n.life?.frozen && !them.approx ? { frozen: n.life.frozen } : {}),
       taken: romance.has(n.id),
       ...(kin ? { kin } : {}),
+      ...(unknownGap ? { unknownGap } : {}),
     });
   }
   // Ties by name: every sim whose age is guessed from their life stage has
@@ -265,6 +322,7 @@ export function partnerCandidates(opts: {
 
 /** "same age" (under a day apart), "2 days older", "about 5 days younger". */
 export function gapText(c: PartnerCandidate): string {
+  if (c.unknownGap) return c.unknownGap;
   const days = Math.floor(Math.abs(c.gapDays));
   if (days < 1) return c.approx ? 'about the same age' : 'same age';
   const unit = days === 1 ? 'day' : 'days';
@@ -278,6 +336,8 @@ export type PartnerHit = {
   candidate?: PartnerCandidate;
   /** Shares an ancestor with the sim, or descends from one they share. */
   related: boolean;
+  /** How, for a relative: "first cousin", "aunt", "sister" (kinText). */
+  kin?: string;
   /** Married to someone on the board. */
   married: boolean;
 };
@@ -308,12 +368,20 @@ export function partnerSearch(opts: {
   const married = new Set(
     edges.filter((e) => e.type === 'marriage' && isOngoingCouple(e, edges) && !endedByPassing(e, (x) => dead.has(x))).flatMap((e) => [e.a, e.b]),
   );
-  const hit = (n: SimNode, candidate?: PartnerCandidate): PartnerHit => ({
-    id: n.id,
-    ...(candidate ? { candidate } : {}),
-    related: blood.has(n.id),
-    married: married.has(n.id),
-  });
+  const kinOf = (n: SimNode) => {
+    const k = blood.has(n.id) ? kinship(id, n.id, edges) : undefined;
+    return k ? kinText(k, n.gender) : undefined;
+  };
+  const hit = (n: SimNode, candidate?: PartnerCandidate): PartnerHit => {
+    const kin = candidate?.kin ?? kinOf(n);
+    return {
+      id: n.id,
+      ...(candidate ? { candidate } : {}),
+      related: blood.has(n.id),
+      ...(kin ? { kin } : {}),
+      married: married.has(n.id),
+    };
+  };
   const byId = new Map(nodes.map((n) => [n.id, n]));
   if (!q) {
     return candidates.slice(0, opts.suggest ?? 6).map((c) => hit(byId.get(c.id)!, c));
@@ -437,6 +505,7 @@ export type PartnerOption = {
 export function partnerOptions(opts: { id: string; nodes: SimNode[]; edges: Edge[]; game?: SaveGameInfo | null; farKin?: boolean }): PartnerOption[] {
   const byId = new Map(opts.nodes.map((n) => [n.id, n]));
   const couples = couplesNow(opts.nodes, opts.edges);
+  const { unborn } = plannedChildren(opts.nodes, opts.edges);
   return partnerCandidates({ ...opts, includeMarried: true }).map((c) => {
     const n = byId.get(c.id)!;
     const cs = couples.get(c.id) ?? [];
@@ -446,7 +515,7 @@ export function partnerOptions(opts: { id: string; nodes: SimNode[]; edges: Edge
       candidate: c,
       couples: cs,
       relation: relationOf(cs),
-      stage: n.age,
+      stage: partnerStage(n, unborn),
       gender: n.gender,
       world: n.world,
       noHome: hasNoHome(n),

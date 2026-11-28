@@ -65,6 +65,7 @@ import {
   moveToUndo,
   offPlanMarks,
   planConflicts,
+  plannedChildren,
   numberPlannedSims,
   markHandSetRoles,
   resolvePlanConflict,
@@ -2200,22 +2201,7 @@ export function useWhiteboard() {
    * by their adopters or planned adopted with none. Neither is a sim moving in.
    */
   const { plannedChildIds, plannedAdoptedIds } = useMemo(() => {
-    const planned = new Map(nodesCore.filter(isPlannedSim).map((n) => [n.id, n]));
-    const links = new Map<string, { born: number; adopted: number }>();
-    for (const e of edges) {
-      if (e.type !== 'parent' || !planned.has(e.b)) continue;
-      const l = links.get(e.b) ?? { born: 0, adopted: 0 };
-      if (e.adopted) l.adopted++;
-      else l.born++;
-      links.set(e.b, l);
-    }
-    const unborn = new Set<string>();
-    const adopted = new Set<string>();
-    for (const [id, n] of planned) {
-      const l = links.get(id);
-      if (n.arrives === 'adopted' || (l && !l.born && l.adopted)) adopted.add(id);
-      else if (n.arrives === 'born' || l) unborn.add(id);
-    }
+    const { unborn, adopted } = plannedChildren(nodesCore, edges);
     return { plannedChildIds: unborn, plannedAdoptedIds: adopted };
   }, [nodesCore, edges]);
   /** Households past the household limit, with how many live there (sims and pets, planned ones too). */
