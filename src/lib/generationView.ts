@@ -939,14 +939,31 @@ export function generationLayout(
   bands.forEach((g, i) => rows.push({ gen: g, label: genLabel(g), kind: 'gen', y: yOf.get(g)!, h: CARD_H, count: count.get(g) ?? 0, x2: right, rule: i ? 'dash' : 'none' }));
   let top = bands.length * stepY;
 
-  // A chip for each child who stands elsewhere, in the place they would take under these parents.
+  /**
+   * A child who stands elsewhere (with their partner's family) and whose
+   * parents' family could not stand over them still hangs from their
+   * parents' couple, when they stand in the row right under them: the
+   * family's bar reaches over to them, one line, never a second one routed
+   * from each parent's card. Further down, a drop would cross the rows
+   * between, and the usual line joins them.
+   */
+  const rowUnder = (parents: readonly string[], kid: string): boolean => {
+    const low = Math.max(...parents.map((p) => yOf.get(gen.get(p)!) ?? -Infinity));
+    return yOf.get(gen.get(kid)!) === low + stepY;
+  };
   const families: GenLinks['families'] = links.groups
     .filter((g) => g.entries.length)
     .map((g) => ({
       parents: g.parents,
-      kids: g.entries.flatMap((e) =>
-        e.kid && col.has(e.kid) ? [e.kid] : e.ghost && grafted.has(e.ghost) && col.has(ghosts.get(e.ghost)!.target) ? [ghosts.get(e.ghost)!.target] : [],
-      ),
+      kids: g.entries.flatMap((e) => {
+        if (e.kid) return col.has(e.kid) ? [e.kid] : [];
+        const ghost = ghosts.get(e.ghost!)!;
+        if (!col.has(ghost.target)) return [];
+        if (grafted.has(e.ghost!)) return [ghost.target];
+        if (!rowUnder(g.parents, ghost.target)) return [];
+        for (const id of ghost.edgeIds) links.drawn.add(id);
+        return [ghost.target];
+      }),
     }));
 
   // A grid for the rest: sims with no family on the board, then pets.

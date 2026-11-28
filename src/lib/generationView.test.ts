@@ -263,6 +263,37 @@ describe('generations', () => {
     assert.deepEqual({ behind, crossings, shared }, { behind: 0, crossings: 0, shared: 0 });
   });
 
+  it('hangs both children from their parents’ badge when two families marry across both ways', () => {
+    // The Romeos’ son marries a Le Chien daughter (their kids are Romeos), and their daughter a Le Chien son (Le Chiens).
+    const fam = [
+      sim('Siobhan', { sur: 'Romeo' }),
+      sim('Sergio', { sur: 'Romeo' }),
+      sim('Yuki', { sur: 'LeChien' }),
+      sim('Joaquin', { sur: 'LeChien' }),
+      ...['R1', 'R2'].map((id) => sim(id, { sur: 'Romeo', age: 'Young Adult' })),
+      ...['L1', 'L2'].map((id) => sim(id, { sur: 'LeChien', age: 'Young Adult' })),
+      ...['R3', 'R4'].map((id) => sim(id, { sur: 'Romeo', age: 'Child' })),
+      ...['L3', 'L4'].map((id) => sim(id, { sur: 'LeChien', age: 'Child' })),
+    ];
+    const e = [
+      wed('Siobhan', 'Sergio'),
+      wed('Yuki', 'Joaquin'),
+      ...['R1', 'R2'].flatMap((k) => [parent('Siobhan', k), parent('Sergio', k)]),
+      ...['L1', 'L2'].flatMap((k) => [parent('Yuki', k), parent('Joaquin', k)]),
+      wed('R1', 'L2'),
+      wed('L1', 'R2'),
+      ...['R3', 'R4'].flatMap((k) => [parent('R1', k), parent('L2', k)]),
+      ...['L3', 'L4'].flatMap((k) => [parent('L1', k), parent('R2', k)]),
+    ];
+    for (const mode of ['living', 'known'] as const) {
+      const { links } = generationLayout(fam, e, mode);
+      assert.deepEqual(links.families.find((f) => f.parents.includes('Siobhan'))!.kids.sort(), ['R1', 'R2'], mode);
+      assert.deepEqual(links.families.find((f) => f.parents.includes('Yuki'))!.kids.sort(), ['L1', 'L2'], mode);
+      // Every parent line is the tree’s own: none routed again from each parent’s card.
+      assert.ok(e.filter((x) => x.type === 'parent').every((x) => links.drawn.has(x.id)), mode);
+    }
+  });
+
   it('draws arrowheads as on the household board, and no household dashes, by generation', () => {
     const fam = [sim('A'), sim('B', { gid: 'W||Y' }), sim('C', { age: 'Child', gid: 'W||Z' })];
     const { data, laid } = lineFaults(fam, [wed('A', 'B'), parent('A', 'C'), parent('B', 'C')]);
