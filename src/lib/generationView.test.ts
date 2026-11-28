@@ -353,6 +353,32 @@ describe('generations', () => {
     }
   });
 
+  it('stands a couple with the other family when theirs can’t stand over the one who married in', () => {
+    // Celeste Capp marries Enzo Alto; their children are Altos. The Capps already stand over
+    // Juliette, who married into the Montys, so they can't stand over Celeste with the Altos too.
+    const lived = (id: string, extra: Partial<SimNode> = {}) => sim(id, { saveSimId: `s${id}`, ...extra });
+    const name = (id: string, sur: string) => sim(id, { sur, state: 'Deceased', age: 'Unknown', treeId: `t${id}` });
+    const fam: SimNode[] = [name('Cordelia', 'Capp'), name('Caliban', 'Capp'), name('UnknownAlto', 'Alto'), name('Bert', 'Alto')];
+    const e: Edge[] = [wed('Cordelia', 'Caliban')];
+    for (const k of ['A', 'B', 'D']) {
+      fam.push(lived(k, { sur: 'Capp', age: 'Elder' }), lived(`${k}w`, { sur: `Other${k}` }), lived(`${k}1`, { sur: 'Capp', age: 'Young Adult' }), lived(`${k}2`, { sur: 'Capp', age: 'Young Adult' }));
+      e.push(parent('Cordelia', k), parent('Caliban', k), wed(k, `${k}w`), parent(k, `${k}1`), parent(`${k}w`, `${k}1`), parent(k, `${k}2`), parent(`${k}w`, `${k}2`));
+    }
+    fam.push(lived('Tybalt', { sur: 'Capp' }), lived('Celeste', { sur: 'Capp', age: 'Young Adult' }), lived('Virgilio', { sur: 'Capp', age: 'Young Adult' }));
+    e.push(parent('Cordelia', 'Tybalt'), parent('Caliban', 'Tybalt'), parent('Tybalt', 'Celeste'), parent('Tybalt', 'Virgilio'));
+    fam.push(lived('Enzo', { sur: 'Alto' }), lived('Nick', { sur: 'Alto' }), sim('Alto1', { sur: 'Alto', age: 'Unknown', added: true }), sim('Alto2', { sur: 'Alto', age: 'Unknown', added: true }));
+    e.push(parent('UnknownAlto', 'Bert'), parent('UnknownAlto', 'Nick'), parent('Bert', 'Enzo'), wed('Enzo', 'Celeste'));
+    e.push(parent('Enzo', 'Alto1'), parent('Celeste', 'Alto1'), parent('Enzo', 'Alto2'), parent('Celeste', 'Alto2'));
+    fam.push(lived('MontyDad', { sur: 'Monty', age: 'Elder' }), lived('Romeo', { sur: 'Monty' }), lived('Juliette', { sur: 'Capp' }), lived('Dante', { sur: 'Monty', age: 'Teen' }));
+    e.push(parent('Cordelia', 'Juliette'), parent('Caliban', 'Juliette'), parent('MontyDad', 'Romeo'), wed('Romeo', 'Juliette'), parent('Romeo', 'Dante'), parent('Juliette', 'Dante'));
+    const { nodes } = generationLayout(fam, e, 'sims');
+    const at = Object.fromEntries(nodes.map((n) => [n.id, n.x / 240]));
+    // Celeste stands among her brothers and sisters under Tybalt, Enzo beside her, his Altos over him.
+    assert.ok(Math.abs(at.Celeste! - at.Tybalt!) <= 1, `Celeste ${at.Celeste} under Tybalt ${at.Tybalt}`);
+    assert.equal(Math.abs(at.Enzo! - at.Celeste!), 1);
+    assert.ok(Math.abs(at.Enzo! - at.Bert!) <= 1, `Enzo ${at.Enzo} under Bert ${at.Bert}`);
+  });
+
   it('draws arrowheads as on the household board, and no household dashes, by generation', () => {
     const fam = [sim('A'), sim('B', { gid: 'W||Y' }), sim('C', { age: 'Child', gid: 'W||Z' })];
     const { data, laid } = lineFaults(fam, [wed('A', 'B'), parent('A', 'C'), parent('B', 'C')]);

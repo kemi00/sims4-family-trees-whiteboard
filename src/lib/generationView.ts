@@ -314,16 +314,27 @@ function ringAt(a: Member, b: Member): number {
  * between them. Each family's descendants take their own columns, so no line
  * crosses another or runs behind a card. Columns: a card's left edge.
  */
+/** Two partners as one key, whichever comes first. */
+const coupleKey = (a: string, b: string) => (a < b ? `${a}|${b}` : `${b}|${a}`);
+
 function layTrees(
   sims: readonly SimNode[],
   edges: readonly Edge[],
   gen: Map<string, number>,
+  /** Couples (coupleKey) who stand with the other partner's family this time (see generationLayout). */
+  swap: ReadonlySet<string> = new Set(),
 ): {
   shapes: { shape: Shape; size: number; ids: string[] }[];
   links: Omit<GenLinks, 'families'> & { groups: Group[] };
   ghosts: Map<string, GhostSpec>;
   /** Places kept for a sim whose parents' family now stands over them: their line drops straight in. */
   grafted: Set<string>;
+  /**
+   * Each sim who stands with their partner's family, both with parents on
+   * the board, and the couple (coupleKey): standing with the other family
+   * may bring them nearer their parents (see generationLayout).
+   */
+  guests: { id: string; key: string }[];
 } {
   const byId = new Map(sims.map((n) => [n.id, n]));
   const ids = new Set(byId.keys());
@@ -392,6 +403,10 @@ function layTrees(
 
   // Who stands beside whom: a sim with no parents on the board beside their partner; of two
   // partners who both have parents here, the one who joins the other's family (a guest).
+  const hostFor = (a: string, b: string): string => {
+    const h = hostOf(a, b);
+    return swap.has(coupleKey(a, b)) ? (h === a ? b : a) : h;
+  };
   const attach = new Map<string, string>();
   const anchorOfNow = (id: string) => {
     let x = id;
@@ -409,7 +424,7 @@ function layTrees(
     const mutual = top(p) === s;
     if (!hasPar(s)) {
       if (hasPar(p) || !mutual || hostOf(s, p) === p) if (!reaches(p, s)) attach.set(s, p);
-    } else if (hasPar(p) && mutual && hostOf(s, p) === p && !reaches(p, s)) attach.set(s, p);
+    } else if (hasPar(p) && mutual && hostFor(s, p) === p && !reaches(p, s)) attach.set(s, p);
   }
   // Two parents of a child who would still stand apart (a secret father, married to someone else):
   // the one who stands alone, no partner beside them yet, joins the other, so the child hangs from
@@ -421,7 +436,7 @@ function layTrees(
     const [a, b] = pp as [string, string];
     if (anchorOfNow(a) === anchorOfNow(b)) continue;
     const free = (x: string) => !attach.has(x) && !hasSats(x);
-    const guest = free(a) && free(b) ? (hostOf(a, b) === a ? b : a) : free(a) && top(a) === b ? a : free(b) && top(b) === a ? b : free(a) ? a : free(b) ? b : null;
+    const guest = free(a) && free(b) ? (hostFor(a, b) === a ? b : a) : free(a) && top(a) === b ? a : free(b) && top(b) === a ? b : free(a) ? a : free(b) ? b : null;
     if (!guest) continue;
     const host = guest === a ? b : a;
     if (!reaches(host, guest)) attach.set(guest, host);
@@ -888,7 +903,8 @@ function layTrees(
     else if (grafted.has(e.ghost!)) for (const id of ghosts.get(e.ghost!)!.edgeIds) drawn.add(id);
   }
   for (const s of siblings) for (const id of s.edgeIds) drawn.add(id);
-  return { shapes, links: { couples, siblings, drawn, groups: [...groupBy.values()] }, ghosts, grafted };
+  const guests = [...guestGhosts.keys()].filter((sim) => hasPar(attach.get(sim)!)).map((id) => ({ id, key: coupleKey(id, attach.get(id)!) }));
+  return { shapes, links: { couples, siblings, drawn, groups: [...groupBy.values()] }, ghosts, grafted, guests };
 }
 
 /**
@@ -899,6 +915,11 @@ function layTrees(
  * the whole board counts them. Only positions change: the board's own
  * arrangement is untouched, and sims left out keep their places.
  */
+/** At most this many couples tried with the other family, to keep a change quick on a big board. */
+const MAX_SWAP_TRIES = 8;
+/** How far from their parents, in cards, a partner who married in stands before the other way is tried. */
+const FAR_GUEST = 2;
+
 export function generationLayout(
   nodes: readonly SimNode[],
   edges: readonly Edge[],
@@ -917,49 +938,91 @@ export function generationLayout(
   const inTrees = laid.filter((n) => only || fams[famOf.get(n.id)!]!.length > 1);
   const alone = only ? [] : fams.filter((f) => f.length === 1).map((f) => byId.get(f[0]!)!);
 
-  const { shapes, links, ghosts, grafted } = layTrees(inTrees, edges, gen);
-  // Families biggest first; within one, the biggest tree, then each tree beside the ones it is joined to.
-  const famSize = (i: number) => fams[i]!.length;
-  const treeOf = new Map<string, number>();
-  shapes.forEach((s, i) => s.ids.forEach((id) => treeOf.set(id, i)));
-  const joins = (i: number, j: number) =>
-    edges.filter((e) => FAMILY_TIES.has(e.type) && ((treeOf.get(e.a) === i && treeOf.get(e.b) === j) || (treeOf.get(e.a) === j && treeOf.get(e.b) === i))).length;
-  const byFam = new Map<number, number[]>();
-  shapes.forEach((s, i) => {
-    const f = famOf.get(s.ids[0]!)!;
-    byFam.set(f, [...(byFam.get(f) ?? []), i]);
-  });
-  const famOrder = [...byFam.keys()].sort((a, b) => famSize(b) - famSize(a) || Math.min(...byFam.get(a)!) - Math.min(...byFam.get(b)!));
-  const placedTrees: { i: number; first: boolean }[] = [];
-  for (const f of famOrder) {
-    const rest = [...byFam.get(f)!].sort((a, b) => shapes[b]!.size - shapes[a]!.size || a - b);
-    const done: number[] = [];
-    while (rest.length) {
-      let pick = 0;
-      if (done.length) {
-        let best = -1;
-        rest.forEach((t, k) => {
-          const n = done.reduce((s, d) => s + joins(t, d), 0);
-          if (n > best) {
-            best = n;
-            pick = k;
-          }
-        });
+  /** The trees laid out, and each sim's column: with `swap`, those couples stand with the other partner's family. */
+  const arrange = (swap: ReadonlySet<string>) => {
+    const { shapes, links, ghosts, grafted, guests } = layTrees(inTrees, edges, gen, swap);
+    // Families biggest first; within one, the biggest tree, then each tree beside the ones it is joined to.
+    const famSize = (i: number) => fams[i]!.length;
+    const treeOf = new Map<string, number>();
+    shapes.forEach((s, i) => s.ids.forEach((id) => treeOf.set(id, i)));
+    const joins = (i: number, j: number) =>
+      edges.filter((e) => FAMILY_TIES.has(e.type) && ((treeOf.get(e.a) === i && treeOf.get(e.b) === j) || (treeOf.get(e.a) === j && treeOf.get(e.b) === i))).length;
+    const byFam = new Map<number, number[]>();
+    shapes.forEach((s, i) => {
+      const f = famOf.get(s.ids[0]!)!;
+      byFam.set(f, [...(byFam.get(f) ?? []), i]);
+    });
+    const famOrder = [...byFam.keys()].sort((a, b) => famSize(b) - famSize(a) || Math.min(...byFam.get(a)!) - Math.min(...byFam.get(b)!));
+    const placedTrees: { i: number; first: boolean }[] = [];
+    for (const f of famOrder) {
+      const rest = [...byFam.get(f)!].sort((a, b) => shapes[b]!.size - shapes[a]!.size || a - b);
+      const done: number[] = [];
+      while (rest.length) {
+        let pick = 0;
+        if (done.length) {
+          let best = -1;
+          rest.forEach((t, k) => {
+            const n = done.reduce((s, d) => s + joins(t, d), 0);
+            if (n > best) {
+              best = n;
+              pick = k;
+            }
+          });
+        }
+        const t = rest.splice(pick, 1)[0]!;
+        placedTrees.push({ i: t, first: !done.length });
+        done.push(t);
       }
-      const t = rest.splice(pick, 1)[0]!;
-      placedTrees.push({ i: t, first: !done.length });
-      done.push(t);
+    }
+    const col = new Map<string, number>();
+    let cursor = 0;
+    placedTrees.forEach(({ i, first }, k) => {
+      const s = shapes[i]!.shape;
+      if (k) cursor += first ? FAMILY_GAP / STEP_X : TREE_GAP;
+      const dx = cursor - allMin(s);
+      for (const [id, c] of s.col) col.set(id, c + dx);
+      cursor = allMax(s) + dx - COL_GAP / STEP_X;
+    });
+    return { links, ghosts, grafted, guests, col, cursor };
+  };
+  // A couple stands with the family their children are named for, the other partner's family over
+  // that partner. When that family is big, or stands inside another already, it can't stand right
+  // over them, and that partner's line runs far, across others: Celeste Capp's from her father
+  // Tybalt to her husband Enzo Alto, under his small family. Each partner standing that far from
+  // their parents (furthest first) is tried the other way round, the couple standing with their
+  // family and the other family over their partner; kept when the children stand nearer their
+  // parents for it.
+  const parentCols = new Map<string, string[]>();
+  for (const e of edges) if (e.type === 'parent') parentCols.set(e.b, [...(parentCols.get(e.b) ?? []), e.a]);
+  const off = (col: ReadonlyMap<string, number>, id: string): number => {
+    const cs = (parentCols.get(id) ?? []).flatMap((p) => (col.has(p) ? [col.get(p)!] : []));
+    return cs.length && col.has(id) ? Math.abs(col.get(id)! - cs.reduce((a, b) => a + b, 0) / cs.length) : 0;
+  };
+  const spread = (col: ReadonlyMap<string, number>): number => {
+    let sum = 0;
+    for (const id of parentCols.keys()) sum += off(col, id);
+    return sum;
+  };
+  let best = arrange(new Set());
+  const far = best.guests
+    .map((g) => ({ ...g, d: off(best.col, g.id) }))
+    .filter((g) => g.d > FAR_GUEST)
+    .sort((a, b) => b.d - a.d || a.key.localeCompare(b.key))
+    .slice(0, MAX_SWAP_TRIES);
+  if (far.length) {
+    let least = spread(best.col);
+    const swap = new Set<string>();
+    for (const g of far) {
+      const next = arrange(new Set([...swap, g.key]));
+      const s = spread(next.col);
+      // A card's width nearer at least, so a tie keeps the family the children are named for.
+      if (s > least - 1) continue;
+      best = next;
+      least = s;
+      swap.add(g.key);
     }
   }
-  const col = new Map<string, number>();
-  let cursor = 0;
-  placedTrees.forEach(({ i, first }, k) => {
-    const s = shapes[i]!.shape;
-    if (k) cursor += first ? FAMILY_GAP / STEP_X : TREE_GAP;
-    const dx = cursor - allMin(s);
-    for (const [id, c] of s.col) col.set(id, c + dx);
-    cursor = allMax(s) + dx - COL_GAP / STEP_X;
-  });
+  const { links, ghosts, grafted, col, cursor } = best;
 
   const placed: SimNode[] = [];
   const rows: GenRow[] = [];
