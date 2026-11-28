@@ -1,6 +1,11 @@
 {
  "entries": [
   {
+   "sha": "2bb489b",
+   "date": "2026-11-28",
+   "text": "By generation, each family is a tree: couples side by side, one line to their children, and no line crossing another or running behind a card. A sim who married in keeps their own row, beside their partner; a chip names a relative who stands elsewhere and takes you there."
+  },
+  {
    "sha": "9526246",
    "date": "2026-11-28",
    "text": "By generation is now one row per generation, its name kept at the left as you pan. New in a sim's ⋮: Family by generation, just their family tree."
