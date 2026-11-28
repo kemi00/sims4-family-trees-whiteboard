@@ -787,6 +787,7 @@ export function useWhiteboard() {
       [
         ...(boot.householdMoves ?? []).map((m) => m.id),
         ...(boot.householdAgeUps ?? []).map((a) => a.id),
+        ...boot.nodes.map((n) => n.id),
         ...(boot.deceasedMarks ?? []).map((m) => m.id),
         ...(boot.simAgeUps ?? []).map((a) => a.id),
       ],
@@ -3745,7 +3746,7 @@ export function useWhiteboard() {
       setRedoWhat(null);
       setSel(null);
       setEditNodeId(null);
-      eidcRef.current = nextEidc(seedEdges, 100000);
+      eidcRef.current = nextEidc(seedEdges, 100000, migrated.nodes.map((n) => n.id));
       skipAutosaveRef.current = true;
       trackAction('/action/reset-board');
       flashStatus('Reset the board');
@@ -3974,6 +3975,7 @@ export function useWhiteboard() {
           filtersNote,
         });
       };
+            ...d.nodes.map((n) => n.id),
       rd.readAsText(file);
     },
     [
@@ -4067,7 +4069,7 @@ export function useWhiteboard() {
         );
         setEdges(merged.edges);
         setGroups(merged.groups);
-        eidcRef.current = nextEidc(merged.edges, eidcRef.current);
+        eidcRef.current = nextEidc(merged.edges, eidcRef.current, merged.nodes.map((n) => n.id));
         if (d.pairStatus?.length) {
           setPairStatus((prev) => mergePairStatus(prev, d.pairStatus!));
         }

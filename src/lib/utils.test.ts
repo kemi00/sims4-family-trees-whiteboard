@@ -3,7 +3,7 @@ import { describe, it } from 'node:test';
 import type { Edge, SimNode } from '../types/whiteboard.ts';
 import { DECEASED_STATE, HI_AGE_UNSET, HI_DESCENDANTS, HI_IN_GAME, HI_MARRIED, HI_NO_CHILDREN, HI_NO_DYNASTY, HI_NO_SIBLINGS, HI_NOT_BORN, HI_PLANNED, HI_ROMANCE, HI_SIBLINGS, hiDynastyChip, hiHouseholdChip, hiHouseholdRange, householdChipRange } from './constants.ts';
 import { unhousedGid } from './unhoused.ts';
-import { descendantIdSet, householdSizes, partneredIdSet, parentIdSet, siblingIdSet, cleanNote, currentGid, currentWorldName, isHighlightMatch, joinNotes, migrateWhiteboardData, NOTE_MAX, parentLinkMakesCycle } from './utils.ts';
+import { descendantIdSet, householdSizes, partneredIdSet, parentIdSet, siblingIdSet, cleanNote, currentGid, currentWorldName, isHighlightMatch, joinNotes, migrateWhiteboardData, nextEidc, NOTE_MAX, parentLinkMakesCycle } from './utils.ts';
 
 function edge(a: string, b: string, type: Edge['type'] = 'parent'): Edge {
   return { id: `${type}:${a}:${b}`, a, b, type, source: 'seed' };
@@ -336,5 +336,15 @@ describe('the family pairs and household sizes in the highlight', () => {
     ] as Edge[];
     const ids = descendantIdSet(edges, (id) => id !== 'mum');
     assert.deepEqual([...ids].sort(), ['gran', 'mum']);
+  });
+});
+
+describe('the next id', () => {
+  it('counts past the links and the sims added on the board, so a sim with no links never gives its id away', () => {
+    const links = [{ id: 'u100440', a: 'x', b: 'y', type: 'parent' as const }];
+    // A sim added last, with no links: its number is the highest.
+    assert.equal(nextEidc(links, 100000, ['new100452', 's150615009059813528']), 100453);
+    assert.equal(nextEidc(links, 100000), 100441);
+    assert.equal(nextEidc([], 100000, ['newcomer']), 100000);
   });
 });

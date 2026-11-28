@@ -60,8 +60,11 @@ export function edgeSourceOf(e: Edge): 'seed' | 'save' | 'planned' {
 }
 
 /**
- * Next counter for `u…` / `b…` / `h…` / `a…` / `c…` / `d…` ids. Uses the highest numeric suffix already
- * present so a loaded save does not collide with new links.
+ * Next counter for `u…` / `b…` / `h…` / `a…` / `c…` / `d…` ids, and the
+ * `new…` ids of sims added on the board (pass them in `extraIds`). Uses the
+ * highest number already present, so nothing new collides with what is
+ * there: a sim added with no links, then a reload, never hands its id to
+ * the next sim.
  */
 export function nextEidc(
   edges: Edge[],
@@ -72,8 +75,9 @@ export function nextEidc(
   const consider = (raw: string | undefined) => {
     if (!raw) return;
     const ch = raw.charAt(0);
-    if (ch !== 'u' && ch !== 'b' && ch !== 'h' && ch !== 'a' && ch !== 'c' && ch !== 'd' && ch !== 'v') return;
-    const n = Number(raw.slice(1));
+    const sim = raw.startsWith('new');
+    if (!sim && ch !== 'u' && ch !== 'b' && ch !== 'h' && ch !== 'a' && ch !== 'c' && ch !== 'd' && ch !== 'v') return;
+    const n = Number(raw.slice(sim ? 3 : 1));
     if (!Number.isFinite(n) || n < max) return;
     max = n + 1;
   };
