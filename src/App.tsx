@@ -11,6 +11,7 @@ import {
   type ChangelogEntry,
 } from './lib/changelog.ts';
 import { AppBar } from './components/AppBar.tsx';
+import { usePopupFront } from './hooks/usePopupFront.ts';
 import { ConnectionLogPanel } from './components/ConnectionLogPanel.tsx';
 import { DevUpdatesDialog } from './components/DevUpdatesDialog.tsx';
 import { UpNextPanel } from './components/UpNextPanel.tsx';
@@ -58,6 +59,7 @@ const ICONS = { size: 17, weight: 'regular' } as const;
 const CHANGELOG = visibleEntries(changelog.entries as ChangelogEntry[]);
 
 export default function App() {
+  usePopupFront();
   const wb = useWhiteboard();
   /** A first visit opens on the welcome, which asks for their save first. */
   const [welcomeOpen, setWelcomeOpen] = useState(() =>

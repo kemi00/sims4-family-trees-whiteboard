@@ -1,3 +1,4 @@
+import { FLOATING_POPUPS } from '../hooks/usePopupFront.ts';
 import {
   useCallback,
   useEffect,
@@ -699,6 +700,8 @@ export function WhiteboardStage({ wb, svgRef, stageRef, tipsReady, onOpenSave, o
     const onPointer = (ev: PointerEvent) => {
       const t = ev.target as Node;
       if (editorRef.current?.contains(t)) return;
+      // Another popup open beside it (a highlight's list, a panel): it comes to the front, the editor stays (usePopupFront).
+      if (t instanceof Element && t.closest(FLOATING_POPUPS)) return;
       // A drawer on a narrow screen folds to its bar instead (useSheet): typed edits stay.
       if (editorRef.current?.hasAttribute('data-detent')) return;
       const active = document.activeElement;
