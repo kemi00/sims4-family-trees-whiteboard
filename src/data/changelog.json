@@ -1,6 +1,11 @@
 {
  "entries": [
   {
+   "sha": "8b41377",
+   "date": "2026-11-28",
+   "text": "The household menu in the sim editor now looks and works like a menu: a floating list with an icon on each choice, the funds on top."
+  },
+  {
    "sha": "2dbdb4e",
    "date": "2026-11-28",
    "text": "A shorter Sim tab in the sim editor: the household now sits under the name on every tab, and pressing it opens its funds, Move and its plan. An empty bio waits behind an \"Add a bio\" link."
