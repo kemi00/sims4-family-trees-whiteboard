@@ -3,7 +3,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { growHousehold, landMovedCards, type Box as LandBox } from '../lib/landing.ts';
 import { linkStep, named } from '../lib/undoNames.ts';
 import seedData from '../data/whiteboard.json';
-import { ADDED_HOUSEHOLD, AGES_H, CARD_H, DECEASED_STATE, DYNASTY_ROLES, FOCUS_SIM_K, householdChipRange, NOT_IN_WORLD, STATUS_FLASH_MS, TILE, UEDIT, ZOOM_MIN } from '../lib/constants.ts';
+import { ADDED_HOUSEHOLD, AGES_H, CARD_H, DECEASED_STATE, DYNASTY_ROLES, FOCUS_SIM_K, householdChipRange, NOT_IN_WORLD, STATUS_FLASH_MS, TILE, UEDIT, ZOOM_MAX, ZOOM_MIN } from '../lib/constants.ts';
 import { freeLotsIn, homeLotFields, householdLots, lotKey, lotPick, saveLotCatalog, vacantLotsIn, type GameLot } from '../lib/places.ts';
 import { choiceWorld, householdsOverLimit, readHouseholdLimit, writeHouseholdLimit, type HomeChoice } from '../lib/whereTheyLive.ts';
 import { frameWithLots, lotBoxCols, placeLotBoxes } from '../lib/lotBoxes.ts';
@@ -365,6 +365,18 @@ function writePhotoView(v: Pick<ShowToggles, 'photos' | 'silhouettes'>): void {
 
 /** Where this browser remembers the generation view (item 15). */
 const GEN_VIEW_KEY = 'board-gen-view';
+/**
+ * Where this browser was last looking by generation: the board point at the
+ * screen's left and top edges and the zoom, for that count of Gen 1 (and
+ * family shown). A reload by generation opens there (startView).
+ */
+const GEN_LOOK_KEY = 'board-gen-look';
+type GenLook = { key: string; k: number; x: number; y: number };
+/** A reload by generation with nowhere remembered: the trees' left edge, the rows from the top, at this zoom. */
+const GEN_START_K_NARROW = 0.13;
+const GEN_START_K = 0.15;
+/** Narrower than this (a phone): the smaller zoom. Tablets and up get the larger. */
+const GEN_START_NARROW_W = 768;
 
 function readGenView(): GenMode | null {
   try {
@@ -3633,6 +3645,61 @@ export function useWhiteboard() {
     });
   }, [viewNodes, nodeVis, railFor]);
 
+  /** Which generation view a remembered look belongs to: the count of Gen 1, and the family shown. */
+  const genLookKey = genView ? `${genView}|${genFamily?.id ?? ''}` : '';
+  /** startView has run: only then is the view on screen one worth remembering. */
+  const startedRef = useRef(false);
+  /**
+   * The first view, once the stage is measured. By household, everything
+   * fitted. By generation, where this browser was last looking there, when
+   * cards still stand in that part of the board; else the trees' left edge,
+   * the rows from the top, at 13% on a phone and 15% on anything wider:
+   * fitting the whole long strip would make every card a speck.
+   */
+  const startView = useCallback(
+    (svgWidth: number, svgHeight: number) => {
+      startedRef.current = true;
+      if (!genView) {
+        fit(svgWidth, svgHeight);
+        return;
+      }
+      const [x0, y0, x1, y1] = bbox(viewNodes, nodeVis);
+      let look: GenLook | null = null;
+      try {
+        look = JSON.parse(localStorage.getItem(GEN_LOOK_KEY) ?? 'null') as GenLook | null;
+      } catch {
+        // Nothing remembered, or no storage: the trees' left edge.
+      }
+      if (look && look.key === genLookKey && [look.k, look.x, look.y].every(Number.isFinite)) {
+        const k = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, look.k));
+        const r = look.x + svgWidth / k;
+        const b = look.y + svgHeight / k;
+        if (r > x0 && look.x < x1 && b > y0 && look.y < y1) {
+          setViewport({ k, tx: -look.x * k, ty: -look.y * k });
+          return;
+        }
+      }
+      const k = svgWidth < GEN_START_NARROW_W ? GEN_START_K_NARROW : GEN_START_K;
+      const rail = genRailShown(k) ? railFor(svgWidth) : 0;
+      setViewport({ k, tx: rail + 16 - x0 * k, ty: 24 - y0 * k });
+    },
+    [genView, genLookKey, viewNodes, nodeVis, fit, railFor],
+  );
+  // By generation, where you look is remembered for the next reload (startView), a moment after the view settles.
+  useEffect(() => {
+    if (!genView || !startedRef.current) return;
+    const { k, tx, ty } = viewport;
+    const look: GenLook = { key: genLookKey, k, x: -tx / k, y: -ty / k };
+    const t = window.setTimeout(() => {
+      try {
+        localStorage.setItem(GEN_LOOK_KEY, JSON.stringify(look));
+      } catch {
+        // Private mode: a reload opens at the trees' left edge.
+      }
+    }, 300);
+    return () => window.clearTimeout(t);
+  }, [viewport, genView, genLookKey]);
+
   /**
    * Fit once a board just set is laid out. A fit queued with setTimeout ran
    * with the old board's cards, so a Replace framed the board it replaced.
@@ -5281,6 +5348,7 @@ export function useWhiteboard() {
     handleConnectUnion,
     confirmConnect,
     fit,
+    startView,
     zoomToWorld,
     zoomAt,
     minZoom,

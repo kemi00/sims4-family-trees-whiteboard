@@ -808,8 +808,8 @@ export function WhiteboardStage({ wb, svgRef, stageRef, tipsReady, onOpenSave, o
   // depend on wb.fit: that identity changes on every node edit, and observing
   // again would refit mid-drag (ResizeObserver fires on observe) and throw away
   // whatever the user had zoomed or panned to.
-  const fitRef = useRef(wb.fit);
-  fitRef.current = wb.fit;
+  const fitRef = useRef(wb.startView);
+  fitRef.current = wb.startView;
   useEffect(() => {
     const svg = svgRef.current;
     if (!svg) return;
