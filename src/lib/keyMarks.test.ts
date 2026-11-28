@@ -42,4 +42,12 @@ describe('the key’s marks', () => {
       ['added', 'closing', 'deceased', 'divorced', 'dynastyRoles', 'freeLots', 'fromSave', 'offPlan', 'otherLink', 'pets', 'plannedRole', 'romance', 'secretLovers', 'secretParent', 'partnerPassed', 'unhoused'].sort(),
     );
   });
+
+  it('explains a faded line only when parent and child both passed away, and a chip when one shows', () => {
+    const nodes = [sim('gran', { state: 'Deceased' }), sim('mum', { state: 'Deceased' }), sim('kid')];
+    const one = (a: string, b: string): Edge => ({ id: `${a}>${b}`, a, b, type: 'parent' });
+    assert.ok(!keyMarks({ nodes, edges: [one('mum', 'kid')], ...none }).has('pastLine'));
+    assert.ok(keyMarks({ nodes, edges: [one('gran', 'mum')], ...none }).has('pastLine'));
+    assert.ok(keyMarks({ nodes, edges: [], ...none, jumps: true }).has('jump'));
+  });
 });

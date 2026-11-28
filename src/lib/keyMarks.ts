@@ -28,7 +28,8 @@ export type KeyMark =
   | 'closing'
   | 'householdWarn'
   | 'otherLink'
-  | 'jump';
+  | 'jump'
+  | 'pastLine';
 
 export const ALL_KEY_MARKS: ReadonlySet<KeyMark> = new Set<KeyMark>([
   'secretParent',
@@ -50,6 +51,7 @@ export const ALL_KEY_MARKS: ReadonlySet<KeyMark> = new Set<KeyMark>([
   'householdWarn',
   'otherLink',
   'jump',
+  'pastLine',
 ]);
 
 /** The marks the board shows now: its cards and links as drawn (filters applied). */
@@ -71,6 +73,7 @@ export function keyMarks(board: {
   const dead = new Set(board.nodes.filter((n) => n.state === DECEASED_STATE).map((n) => n.id));
   for (const e of board.edges) {
     if (edgeSourceOf(e) !== 'planned' && endedByPassing(e, (id) => dead.has(id))) out.add('partnerPassed');
+    if (e.type === 'parent' && dead.has(e.a) && dead.has(e.b)) out.add('pastLine');
     if (e.type === 'parent' && e.secret) out.add('secretParent');
     else if (e.type === 'romance') out.add(e.secret ? 'secretLovers' : 'romance');
     else if (e.type === 'divorced') out.add('divorced');

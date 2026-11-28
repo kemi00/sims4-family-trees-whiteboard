@@ -357,6 +357,17 @@ function KeyPanel({
               note="the family tree doesn't list them"
             />
           )}
+          {has('pastLine') && (
+            <KeyRow
+              sample={
+                <Sample label="Faded line">
+                  <line x1={1} y1={SH / 2} x2={SW - 1} y2={SH / 2} stroke={COL.blood} strokeWidth={LINK_STROKE} strokeLinecap="round" opacity={0.3} />
+                </Sample>
+              }
+              label="Parent and child who both passed away"
+              note="their line fades, as a couple's does"
+            />
+          )}
           {has('jump') && (
             <KeyRow
               sample={

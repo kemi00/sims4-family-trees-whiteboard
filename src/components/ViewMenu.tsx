@@ -54,7 +54,7 @@ function Switch({ icon: Glyph, label, note, on, disabled, onClick }: { icon: Ico
         {label}
         {note && <small>{note}</small>}
       </span>
-      <span className="vw__switch" aria-hidden="true" />
+      <span className="switch" aria-hidden="true" />
     </button>
   );
 }

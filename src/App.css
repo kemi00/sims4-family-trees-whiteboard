@@ -323,12 +323,13 @@ input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;
 .pop .vw__row:hover:not(:disabled){background:var(--hover)}
 .vw__text{display:flex;flex-direction:column;gap:1px;flex:1 1 auto;min-width:0}
 .vw__text small{font-size:11px;font-weight:500;line-height:1.3;color:var(--ink-3)}
-.vw__switch{position:relative;flex:0 0 auto;width:28px;height:16px;border-radius:8px;background:var(--press-line);transition:background .15s ease}
-.vw__switch::after{content:'';position:absolute;top:2px;left:2px;width:12px;height:12px;border-radius:50%;background:#fff;box-shadow:0 1px 2px #1b2b3a40;transition:transform .15s ease}
-.vw__row[aria-checked=true] .vw__switch{background:var(--accent)}
-.vw__row[aria-checked=true] .vw__switch::after{transform:translateX(12px)}
+/* The switch on the right of an on/off row (role=switch): the View menu, Filters, ToggleRow. */
+.switch{position:relative;flex:0 0 auto;width:28px;height:16px;border-radius:8px;background:var(--press-line);transition:background .15s ease}
+.switch::after{content:'';position:absolute;top:2px;left:2px;width:12px;height:12px;border-radius:50%;background:#fff;box-shadow:0 1px 2px #1b2b3a40;transition:transform .15s ease}
+[role=switch][aria-checked=true] .switch{background:var(--accent)}
+[role=switch][aria-checked=true] .switch::after{transform:translateX(12px)}
 .pop .vw__row--action{margin-top:6px;color:var(--ink-2)}
-@media (prefers-reduced-motion:reduce){.vw__switch,.vw__switch::after{transition:none}}
+@media (prefers-reduced-motion:reduce){.switch,.switch::after{transition:none}}
 @media (pointer:coarse){.pop .vw__seg .seg__opt{height:40px;min-height:40px}.pop .vw__row{min-height:44px}}
 /* More's entries for bar controls folded away on a phone: name over note,
    in a menu as wide as the links one so the notes don't wrap word by word. */
@@ -1042,16 +1043,17 @@ svg{width:100%;height:100%;display:block;touch-action:none}
 /* Filters (FiltersPanel.tsx): on/off rows, then rows that open a view inside. */
 .fpanel__title{margin:4px 0 6px;font-size:10.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3)}
 .fpanel__title~.fpanel__title{margin-top:16px}
-.fpanel__list{display:flex;flex-direction:column;gap:6px}
-.gpanel button.fpanel__row{display:flex;align-items:center;justify-content:flex-start;gap:12px;width:100%;min-height:48px;margin:0;padding:8px 12px;border:1px solid var(--line);border-radius:var(--r-control);background:#fff;color:var(--ink);font:inherit;font-size:13px;font-weight:600;line-height:1.3;text-align:left;white-space:normal}
+.fpanel__list{display:flex;flex-direction:column;gap:2px;margin:0 -8px}
+.gpanel button.fpanel__row{display:flex;align-items:center;justify-content:flex-start;gap:12px;width:100%;min-height:44px;margin:0;padding:6px 8px;border:0;border-radius:var(--r-control);background:transparent;color:var(--ink);font:inherit;font-size:13px;font-weight:600;line-height:1.3;text-align:left;white-space:normal}
 .gpanel button.fpanel__row:hover:not(:disabled){background:var(--hover)}
-.gpanel button.fpanel__row[aria-checked=true]{border-color:var(--accent-soft-hi);background:var(--accent-soft);color:var(--accent-strong)}
-.gpanel button.fpanel__row:disabled{opacity:.55;cursor:default}
+.gpanel button.fpanel__row:disabled{opacity:.45;cursor:default}
 .fpanel__row svg{width:18px;height:18px;flex:0 0 auto;color:var(--ink-3)}
-.fpanel__row[aria-checked=true] svg{color:var(--accent-strong)}
 .fpanel__text{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:2px}
 .fpanel__text small{font-size:11.5px;font-weight:400;line-height:1.4;color:var(--ink-3)}
-.fpanel__row[aria-checked=true] .fpanel__text small{color:var(--accent-strong)}
+/* A filter with choices of its own: what it hides now, then the way in. */
+.fpanel__value{flex:0 0 auto;font-size:12px;font-weight:500;color:var(--ink-3)}
+.fpanel__value--on{color:var(--accent-strong);font-weight:600}
+.fpanel__row svg.fpanel__end{width:14px;height:14px;margin-left:-4px}
 /* Show all, Hide all, Clear: at the top of a filter's own view. */
 .fpanel__bulk{display:flex;gap:6px;margin:0 0 8px}
 .gpanel .fpanel__bulk button{padding:5px 12px;border:1px solid var(--chip-line);background:var(--chip);color:var(--ink-2);border-radius:var(--r-control);font-size:12px}
@@ -2074,8 +2076,8 @@ button.sheet-grab.sheet-grab.sheet-grab:focus-visible{outline:none;box-shadow:0 
 .node.dead{opacity:.48}
 .node.dead.agedim{opacity:.14}
 /* A couple a passing ended: kept as history, very faded, until picked. */
-.union--passed:not(.sel){opacity:.22}
-.union--passed:not(.sel):hover{opacity:.45}
+.union--passed:not(.sel),.blood--passed:not(.sel){opacity:.22}
+.union--passed:not(.sel):hover,.blood--passed:not(.sel):hover{opacity:.45}
 .node.dead.sel,.node.dead.msel,.node.dead.agehl{opacity:.85}
 
 /* ── highlight count: in the Highlight panel and on the board ──────────── */
@@ -2263,7 +2265,8 @@ button.sheet-grab.sheet-grab.sheet-grab:focus-visible{outline:none;box-shadow:0 
 .pop .savesetting{min-width:0;overflow-wrap:anywhere}
 @media (pointer:coarse){.pop .savesetting__head .iconbtn{width:44px;height:44px;min-height:44px}}
 .pop .savesetting .calctl button.fpanel__row{display:flex;align-items:center;justify-content:flex-start;gap:12px;width:100%;min-height:48px;margin:0;padding:8px 12px;border:1px solid var(--line);border-radius:var(--r-control);background:#fff;color:var(--ink);font:inherit;font-size:13px;font-weight:600;line-height:1.3;text-align:left;white-space:normal}
-.pop .savesetting .calctl button.fpanel__row[aria-checked=true]{border-color:var(--accent-soft-hi);background:var(--accent-soft);color:var(--accent-strong)}
+.pop .savesetting .calctl button.fpanel__row[aria-checked=true]{background:#fff;color:var(--ink)}
+.pop .savesetting .calctl button.fpanel__row[aria-checked=true] > svg:first-child{color:var(--ink-3)}
 .pop .savesetting .calctl__picks button{width:auto;min-height:0;padding:5px 10px;border:1px solid var(--chip-line);border-radius:999px;background:var(--chip);color:var(--ink-2);font-size:11.5px;font-variant-numeric:tabular-nums}
 .pop .savesetting .calctl__picks button[aria-pressed=true]{border-color:var(--accent-soft-hi);background:var(--accent-soft);color:var(--accent-strong)}
 .pop .savesetting .hlstep button{width:28px}

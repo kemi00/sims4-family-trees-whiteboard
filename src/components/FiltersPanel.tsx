@@ -21,15 +21,13 @@ function bloodlineNote(wb: WhiteboardApi): string {
   return 'Pick a sim on the board first, then this dims everyone outside their line: children, descendants or ancestors too.';
 }
 
-/** A filter with choices of its own: it opens inside the panel. */
-function ViewRow({ icon: Glyph, label, note, onClick }: { icon: Icon; label: string; note: string; onClick: () => void }) {
+/** A filter with choices of its own: what it hides now on the right, and it opens inside the panel. */
+function ViewRow({ icon: Glyph, label, value, on, onClick }: { icon: Icon; label: string; value: string; on: boolean; onClick: () => void }) {
   return (
     <button type="button" className="fpanel__row" onClick={onClick}>
       <Glyph aria-hidden="true" />
-      <span className="fpanel__text">
-        {label}
-        <small>{note}</small>
-      </span>
+      <span className="fpanel__text">{label}</span>
+      <span className={on ? 'fpanel__value fpanel__value--on' : 'fpanel__value'}>{value}</span>
       <CaretRight className="fpanel__end" aria-hidden="true" />
     </button>
   );
@@ -162,29 +160,27 @@ export function FiltersPanel({ wb, backToList }: { wb: WhiteboardApi; backToList
     >
       <h3 className="fpanel__title">Show and hide</h3>
       <div className="fpanel__list">
-        {/* Secrets come with Royalty & Legacy: without it, no toggle for what can't be there. */}
+        {/* Secrets come with Royalty & Legacy: without it, no switch for what can't be there. */}
         {(wb.hasGame(ROYALTY_AND_LEGACY) || wb.hasSecrets || wb.hideSecrets) && (
-        <ToggleRow
-          icon={LockSimple}
-          label="Hide secrets"
-          note={
-            wb.hasSecrets || wb.hideSecrets
-              ? 'Secret lovers and secret parents, for screenshots without spoilers. They stay in your file.'
-              : 'No secrets on this board. Secret lovers and secret parents come from your save.'
-          }
-          on={wb.hideSecrets}
-          disabled={!wb.hasSecrets && !wb.hideSecrets}
-          onClick={wb.toggleHideSecrets}
-        />
+          <ToggleRow
+            icon={LockSimple}
+            label="Hide secrets"
+            note={wb.hasSecrets || wb.hideSecrets ? 'For screenshots without spoilers' : 'None on this board'}
+            tip={
+              wb.hasSecrets || wb.hideSecrets
+                ? 'Secret lovers and secret parents leave the board. They stay in your file.'
+                : 'Secret lovers and secret parents come from your save.'
+            }
+            on={wb.hideSecrets}
+            disabled={!wb.hasSecrets && !wb.hideSecrets}
+            onClick={wb.toggleHideSecrets}
+          />
         )}
         <ToggleRow
           icon={Skull}
           label="Hide deceased"
-          note={
-            wb.hasDeceased || wb.hideDeceased
-              ? 'Their cards keep their places, and they stay in your file.'
-              : 'No deceased sims on this board.'
-          }
+          note={wb.hasDeceased || wb.hideDeceased ? 'Their cards keep their places' : 'None on this board'}
+          tip={wb.hasDeceased || wb.hideDeceased ? 'Sims who passed away leave the board. They stay in your file.' : undefined}
           on={wb.hideDeceased}
           disabled={!wb.hasDeceased && !wb.hideDeceased}
           onClick={wb.toggleHideDeceased}
@@ -195,13 +191,15 @@ export function FiltersPanel({ wb, backToList }: { wb: WhiteboardApi; backToList
         <ViewRow
           icon={GameController}
           label="Games and packs"
-          note={counts.games ? `${counts.games} hidden` : 'Every game shown'}
+          value={counts.games ? `${counts.games} hidden` : 'All shown'}
+          on={counts.games > 0}
           onClick={() => open(wb.setGamesOpen, '/action/filters/games')}
         />
         <ViewRow
           icon={IdentificationBadge}
           label="Play"
-          note={counts.play ? `${counts.play} hidden` : 'Everyone shown'}
+          value={counts.play ? `${counts.play} hidden` : 'All shown'}
+          on={counts.play > 0}
           onClick={() => open(wb.setPlayOpen, '/action/filters/play')}
         />
       </div>

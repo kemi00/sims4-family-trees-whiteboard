@@ -320,7 +320,8 @@ type Props = {
   /**
    * Sims who have passed away. A couple with a partner who passed is over
    * (endedByPassing): its line and badge stay as their history, very faded,
-   * with no ＋ for a baby. Lines to their children are drawn as ever.
+   * with no ＋ for a baby. A parent line fades the same way when everyone it
+   * joins has passed away; a line to a living child is drawn as ever.
    */
   deadIds?: ReadonlySet<string>;
 };
@@ -536,10 +537,12 @@ export const EdgeLayer = memo(function EdgeLayer({
         const col = selected ? '#1b6cd6' : isU ? UEDIT : COL.blood;
         const d = hopD(p.pts, bloodVerts, pi);
         const nodeIds = nodeIdsFromEdges(p.ids, endsById);
+        // Everyone this line joins has passed away: it fades, as a couple's line does.
+        const passed = nodeIds.length > 1 && nodeIds.every((id) => deadIds?.has(id));
         return (
           <g
             key={`blood-${pi}`}
-            className={linkClass(selected, p.ids, focusEdgeIds)}
+            className={`${linkClass(selected, p.ids, focusEdgeIds)}${passed ? ' blood--passed' : ''}`}
             data-ends={nodeIds.length ? JSON.stringify(nodeIds) : ''}
             {...chromeDataProps(nodeIds, worldById, gidById)}
             onPointerDown={(e) => {
@@ -619,10 +622,11 @@ export const EdgeLayer = memo(function EdgeLayer({
       {secrets?.map((m) => {
         const sq = isSelLink(m.ids);
         const nodeIds = nodeIdsFromEdges(m.ids, endsById);
+        const passed = nodeIds.length > 1 && nodeIds.every((id) => deadIds?.has(id));
         return (
           <g
             key={`secret-${m.child}`}
-            className={linkClass(sq, m.ids, focusEdgeIds)}
+            className={`${linkClass(sq, m.ids, focusEdgeIds)}${passed ? ' blood--passed' : ''}`}
             data-ends={nodeIds.length ? JSON.stringify(nodeIds) : ''}
             {...chromeDataProps(nodeIds, worldById, gidById)}
             onPointerDown={(e) => {
