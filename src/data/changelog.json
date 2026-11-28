@@ -1,6 +1,11 @@
 {
  "entries": [
   {
+   "sha": "e69fdb8",
+   "date": "2026-11-28",
+   "text": "A new game's save now reads by the game's defaults (Normal lifespan, 7-day seasons, every household aging), each marked \"game default\" until you change one in Game Options."
+  },
+  {
    "sha": "6bf26da",
    "date": "2026-11-28",
    "text": "A new game's save keeps no game options until you change one in Game Options: the board now says so, instead of \"Lifespan unknown lifespan\", and counts a Normal lifespan meanwhile."
