@@ -1,3 +1,4 @@
+import { PARKED } from './parked.ts';
 import { DECEASED_STATE, GENDERS } from './constants.ts';
 import { petKind } from './pets.ts';
 import { edgeSourceOf, endedByPassing, joinNotes, withNote } from './utils.ts';
@@ -40,7 +41,8 @@ export function cardName(n: Pick<SimNode, 'first' | 'sur' | 'planLabel' | 'planN
 
 /** Their name as the card shows it, with what family calls them in quotes: Leofstan “Leo” Baines. */
 export function nameWithNick(n: Pick<SimNode, 'first' | 'sur' | 'nick' | 'planLabel' | 'planNo' | 'added' | 'saveSimId'>): string {
-  const nick = n.nick?.trim();
+  // Nicknames are parked: the name alone.
+  const nick = PARKED.nicknames ? '' : n.nick?.trim();
   if (!nick || !n.first.trim()) return cardName(n);
   return `${n.first.trim()} “${nick}” ${n.sur}`.trim();
 }

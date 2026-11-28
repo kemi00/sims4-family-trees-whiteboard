@@ -129,6 +129,7 @@ import { named } from '../lib/undoNames.ts';
 import { ViewControls } from './ViewControls.tsx';
 import { WorldLayer } from './WorldLayer.tsx';
 import { GEN_ROW_GAP, genRailLines, genRailShown, genRailWidth } from '../lib/generationView.ts';
+import { PARKED } from '../lib/parked.ts';
 
 /** "Gen 2" or "Gen 1 by marriage" for a card's dynasty hover. */
 function generationTitle(g: DynastyGeneration | undefined): string | undefined {
@@ -2180,7 +2181,7 @@ export function WhiteboardStage({ wb, svgRef, stageRef, tipsReady, onOpenSave, o
               <SimNodeView
                 key={n.id}
                 node={wb.past ? pastNode(n, wb.past) : n}
-                markerDefs={wb.markers}
+                {...(PARKED.markers ? {} : { markerDefs: wb.markers })}
                 {...(wb.photoOf(n) ? { photo: wb.photoOf(n)! } : {})}
                 {...(() => {
                   const key = n.dynasty && n.dynastyPlan !== 'member' ? dynastyKey(n) : undefined;
@@ -2596,7 +2597,7 @@ export function WhiteboardStage({ wb, svgRef, stageRef, tipsReady, onOpenSave, o
           byid={wb.byid}
           edges={wb.edges}
           saveGame={wb.saveGame}
-          markers={wb.markers}
+          markers={PARKED.markers ? [] : wb.markers}
           onChoice={wb.setPartnerChoice}
           onPick={wb.pickPartner}
           lots={wb.partnerMenu.picked ? coupleLots(wb.partnerMenu.id, wb.partnerMenu.picked, wb.closePartnerMenu) : undefined}
@@ -2800,7 +2801,7 @@ export function WhiteboardStage({ wb, svgRef, stageRef, tipsReady, onOpenSave, o
         liveWorlds={wb.liveWorlds}
         totals={wb.boardTotals}
         marks={marksShown}
-        markers={markersShown}
+        markers={PARKED.markers ? [] : markersShown}
         onStats={() => wb.setWorldStatsOpen(true)}
         hidden={!!briefGroup}
         onPickWorld={(world) => {
@@ -2974,9 +2975,13 @@ export function WhiteboardStage({ wb, svgRef, stageRef, tipsReady, onOpenSave, o
           markerDefs={wb.markers}
           onSetMarkers={wb.setMarkers}
           onDeclareParent={wb.setDeclaredParent}
-          {...(wb.photoUrls.get(editNode.id) ? { photoUrl: wb.photoUrls.get(editNode.id)! } : {})}
-          onPhoto={(file) => wb.setPhoto(editNode.id, file)}
-          onRemovePhoto={() => wb.removePhoto(editNode.id)}
+          {...(PARKED.photos
+            ? {}
+            : {
+                ...(wb.photoUrls.get(editNode.id) ? { photoUrl: wb.photoUrls.get(editNode.id)! } : {}),
+                onPhoto: (file: File) => wb.setPhoto(editNode.id, file),
+                onRemovePhoto: () => wb.removePhoto(editNode.id),
+              })}
           onSave={({ genRoot, ...patch }) => {
             wb.pushUndo(`Edit ${named(cardName(editNode))}`);
             wb.updateNode(editNode.id, patch);

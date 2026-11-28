@@ -81,6 +81,7 @@ import { parentsExpecting, parentsOf, triesSummary } from '../lib/babyTries.ts';
 import { BabyTries } from './BabyTries.tsx';
 import { SimMarkers } from './SimMarkers.tsx';
 import { SimPhoto } from './SimPhoto.tsx';
+import { PARKED } from '../lib/parked.ts';
 import { SimTitles } from './SimTitles.tsx';
 
 function pinnedAlpha<T extends string>(items: readonly T[], pin: T): T[] {
@@ -1597,7 +1598,7 @@ export function SimEditor({
               />
             );
           })()}
-          {!isPet && (
+          {!isPet && !PARKED.nicknames && (
             <>
               <label htmlFor="edNick">Nickname</label>
               <input
@@ -1738,7 +1739,7 @@ export function SimEditor({
               </>
             );
           })()}
-          {!isPet && onPhoto && onRemovePhoto && (
+          {!isPet && !PARKED.photos && onPhoto && onRemovePhoto && (
             <SimPhoto url={photoUrl} name={cardName(n)} onPick={onPhoto} onRemove={onRemovePhoto} />
           )}
           {!isPet && (
@@ -1754,7 +1755,7 @@ export function SimEditor({
               }}
             />
           )}
-          {!isPet && <SimMarkers defs={markerDefs} picked={markerIds} onPick={setMarkerIds} onDefs={onSetMarkers} />}
+          {!isPet && !PARKED.markers && <SimMarkers defs={markerDefs} picked={markerIds} onPick={setMarkerIds} onDefs={onSetMarkers} />}
           {!isPet && (
             <>
               <label htmlFor="edBio">Bio</label>

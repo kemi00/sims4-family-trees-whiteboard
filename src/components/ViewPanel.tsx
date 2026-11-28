@@ -5,6 +5,7 @@ import type { GenMode } from '../lib/generationView.ts';
 import { Coins, Globe, House, ImageSquare, MagicWand, User } from '../icons.ts';
 import { BarPanel } from './BarPanel.tsx';
 import { ToggleRow } from './ToggleRow.tsx';
+import { PARKED } from '../lib/parked.ts';
 
 const LINKS: { view: LinksView; label: string; note: string }[] = [
   { view: 'all', label: 'All', note: 'Every parent, partner and sibling line' },
@@ -105,25 +106,30 @@ export function ViewPanel({ wb, onClose, onOrganise }: { wb: WhiteboardApi; onCl
         {/* Beside each household's tag; its plan has it either way. */}
         <ToggleRow icon={Coins} label="Household funds" on={wb.show.funds} disabled={!!gen} onClick={() => wb.toggleShow('funds')} />
       </div>
-      <h3 className="fpanel__title">On cards</h3>
-      <div className="fpanel__list">
-        <ToggleRow
-          icon={ImageSquare}
-          label="Photos"
-          note={wb.photoUrls.size ? `${wb.photoUrls.size} in this browser` : 'Add one in a sim’s editor'}
-          on={wb.show.photos}
-          onClick={() => wb.toggleShow('photos')}
-        />
-        {/* Only while photos show: in place of an infant's to a teen's photo. */}
-        <ToggleRow
-          icon={User}
-          label="Silhouettes until young adult"
-          note="Infants to teens, instead of a photo"
-          on={wb.show.silhouettes && wb.show.photos}
-          disabled={!wb.show.photos}
-          onClick={() => wb.toggleShow('silhouettes')}
-        />
-      </div>
+      {/* Photos are parked: no photos or silhouettes to show. */}
+      {!PARKED.photos && (
+        <>
+        <h3 className="fpanel__title">On cards</h3>
+        <div className="fpanel__list">
+          <ToggleRow
+            icon={ImageSquare}
+            label="Photos"
+            note={wb.photoUrls.size ? `${wb.photoUrls.size} in this browser` : 'Add one in a sim’s editor'}
+            on={wb.show.photos}
+            onClick={() => wb.toggleShow('photos')}
+          />
+          {/* Only while photos show: in place of an infant's to a teen's photo. */}
+          <ToggleRow
+            icon={User}
+            label="Silhouettes until young adult"
+            note="Infants to teens, instead of a photo"
+            on={wb.show.silhouettes && wb.show.photos}
+            disabled={!wb.show.photos}
+            onClick={() => wb.toggleShow('silhouettes')}
+          />
+        </div>
+        </>
+      )}
     </BarPanel>
   );
 }

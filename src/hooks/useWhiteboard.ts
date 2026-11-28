@@ -16,6 +16,7 @@ import { cardYearsText, deathWindows, simYears, unionDays, yearLabel } from '../
 import { boardMarkers } from '../lib/markers.ts';
 import { familyTreeOf, generationLayout, genRailShown, genRailWidth, type GenMode } from '../lib/generationView.ts';
 import { genTreeEdges, partnerVerts } from '../lib/genTreeLines.ts';
+import { PARKED } from '../lib/parked.ts';
 import { cardPhoto, deletePhoto, loadPhotos, photoFromFile, photosForFile, photosFromFile, savePhoto } from '../lib/photos.ts';
 import type { WeekScope } from '../lib/weekTodo.ts';
 import { pastEdges, pastView } from '../lib/lookBack.ts';
@@ -543,7 +544,8 @@ export function useWhiteboard() {
     });
   }, []);
   /** What a card shows in its photo circle (cardPhoto): the same on the board and on posters. */
-  const photoOf = useCallback((n: Pick<SimNode, 'id' | 'age' | 'species'>) => cardPhoto(n, show, photoUrls), [show, photoUrls]);
+  // Photos are parked: no card or poster shows one (they stay in this browser).
+  const photoOf = useCallback((n: Pick<SimNode, 'id' | 'age' | 'species'>) => (PARKED.photos ? undefined : cardPhoto(n, show, photoUrls)), [show, photoUrls]);
   const removePhoto = useCallback(async (id: string) => {
     await deletePhoto(id);
     setPhotoUrls((prev) => {

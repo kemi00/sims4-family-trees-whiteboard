@@ -154,9 +154,10 @@ describe('how they died, and posters with years', () => {
     assert.equal(withPosterYears(model as never, null), model);
   });
 
-  it('shows the nickname in quotes, and the name alone without one', async () => {
+  it('shows the nickname in quotes, and the name alone without one; the name alone while nicknames are parked', async () => {
     const { nameWithNick } = await import('./plan.ts');
-    assert.equal(nameWithNick({ first: 'Leofstan', sur: 'Baines', nick: ' Leo ' }), 'Leofstan “Leo” Baines');
+    const { PARKED } = await import('./parked.ts');
+    assert.equal(nameWithNick({ first: 'Leofstan', sur: 'Baines', nick: ' Leo ' }), PARKED.nicknames ? 'Leofstan Baines' : 'Leofstan “Leo” Baines');
     assert.equal(nameWithNick({ first: 'Leofstan', sur: 'Baines' }), 'Leofstan Baines');
   });
 });
