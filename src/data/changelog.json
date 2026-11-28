@@ -1,6 +1,11 @@
 {
  "entries": [
   {
+   "sha": "9526246",
+   "date": "2026-11-28",
+   "text": "By generation is now one row per generation, its name kept at the left as you pan. New in a sim's ⋮: Family by generation, just their family tree."
+  },
+  {
    "sha": "e8562d0",
    "date": "2026-11-28",
    "text": "New view: the board by generation (View, Arrange). Gen 1 can be the oldest known ancestors or the oldest living sims; each family keeps together, children under their parents."
