@@ -65,6 +65,7 @@ export { UploadSimple } from '@phosphor-icons/react/UploadSimple';
 export { User } from '@phosphor-icons/react/User';
 export { UserMinus } from '@phosphor-icons/react/UserMinus';
 export { UserPlus } from '@phosphor-icons/react/UserPlus';
+export { UserSwitch } from '@phosphor-icons/react/UserSwitch';
 export { UsersThree } from '@phosphor-icons/react/UsersThree';
 export { UsersFour } from '@phosphor-icons/react/UsersFour';
 export { Warning } from '@phosphor-icons/react/Warning';

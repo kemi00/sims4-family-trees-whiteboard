@@ -18,7 +18,20 @@ import {
 } from 'react';
 import { AGES, DECEASED_STATE, DYNASTY_ROLES, GENDERS, GHOST_STATE, LIFE_STATES, OCC, PLAYABILITY, hasDied } from '../lib/constants.ts';
 import { useCompactChrome } from '../hooks/useCompactChrome.ts';
-import { BookOpenText, CaretDown, Copy, DotsThreeVertical, House, Info, Rows, Trash } from '../icons.ts';
+import {
+  BookOpenText,
+  CaretDown,
+  ClipboardText,
+  Coins,
+  Copy,
+  DotsThreeVertical,
+  GlobeHemisphereWest,
+  House,
+  Info,
+  Rows,
+  Trash,
+  UserSwitch,
+} from '../icons.ts';
 import { useLightDismiss } from '../hooks/useLightDismiss.ts';
 import { useGameNames } from '../hooks/useGameNames.ts';
 import { GameIcon, SimLife } from './SimLife.tsx';
@@ -83,6 +96,24 @@ import { SimMarkers } from './SimMarkers.tsx';
 import { SimPhoto } from './SimPhoto.tsx';
 import { PARKED } from '../lib/parked.ts';
 import { SimTitles } from './SimTitles.tsx';
+
+/**
+ * The keys of the editor's menus (the ⋮ menu, the household's): the arrows walk
+ * the items, and Escape closes the menu only, not the editor, back on its button.
+ */
+function menuKeys(e: ReactKeyboardEvent<HTMLElement>, close: () => void, back: HTMLElement | null) {
+  const items = [...e.currentTarget.querySelectorAll<HTMLElement>('[role=menuitem]')];
+  const at = items.indexOf(document.activeElement as HTMLElement);
+  if (e.key === 'Escape') {
+    e.stopPropagation();
+    close();
+    back?.focus();
+  } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    e.preventDefault();
+    const step = e.key === 'ArrowDown' ? 1 : -1;
+    items[(at + step + items.length) % items.length]?.focus();
+  }
+}
 
 function pinnedAlpha<T extends string>(items: readonly T[], pin: T): T[] {
   const rest = items
@@ -521,6 +552,16 @@ export function SimEditor({
   const menuRef = useRef<HTMLDivElement>(null);
   const moreRef = useRef<HTMLButtonElement>(null);
   useLightDismiss(menuRef, () => setMenuOpen(false), { keep: '.ed__more', enabled: menuOpen });
+  /** The household's menu, under where they live: funds, the moves, the plan. */
+  const homeMenuRef = useRef<HTMLDivElement>(null);
+  const homeRef = useRef<HTMLButtonElement>(null);
+  useLightDismiss(homeMenuRef, () => setMoveMode((m) => (m === 'menu' ? null : m)), {
+    keep: '.edhomeline',
+    enabled: moveMode === 'menu',
+  });
+  useEffect(() => {
+    if (moveMode === 'menu') homeMenuRef.current?.querySelector<HTMLElement>('[role=menuitem]')?.focus();
+  }, [moveMode]);
   useEffect(() => {
     if (menuOpen) menuRef.current?.querySelector<HTMLElement>('[role=menuitem]')?.focus();
   }, [menuOpen]);
@@ -1326,20 +1367,7 @@ export function SimEditor({
               className="edmenu"
               role="menu"
               aria-label={`More for ${cardName(n)}`}
-              onKeyDown={(e) => {
-                const items = [...(menuRef.current?.querySelectorAll<HTMLElement>('[role=menuitem]') ?? [])];
-                const at = items.indexOf(document.activeElement as HTMLElement);
-                if (e.key === 'Escape') {
-                  // Closes the menu only, not the editor.
-                  e.stopPropagation();
-                  setMenuOpen(false);
-                  moreRef.current?.focus();
-                } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-                  e.preventDefault();
-                  const step = e.key === 'ArrowDown' ? 1 : -1;
-                  items[(at + step + items.length) % items.length]?.focus();
-                }
-              }}
+              onKeyDown={(e) => menuKeys(e, () => setMenuOpen(false), moreRef.current)}
             >
               {onFamilyByGeneration && (
                 <button
@@ -1417,46 +1445,69 @@ export function SimEditor({
             name to show it on the card.
           </div>
         )}
-        {/* Where they live, on every tab: it opens Move and the household's plan. */}
-        <button
-          type="button"
-          className="edhomeline"
-          aria-expanded={moveMode !== null}
-          aria-controls="edMoveMenu edMoveArea"
-          onClick={() => setMoveMode(moveMode ? null : 'menu')}
-        >
-          <House aria-hidden="true" />
-          <span className="edhomeline__text">
-            <b>{homeTitle}</b>
-            {homePlace && <span>{homePlace}</span>}
-          </span>
-          <CaretDown weight="bold" className="edhomeline__caret" aria-hidden="true" />
-        </button>
-        {moveMode === 'menu' && (
-          <div id="edMoveMenu" className="edmoves">
-            {funds && <p className="edmoves__funds">{funds}</p>}
-            <button type="button" className="edmoves__go" onClick={() => setMoveMode('sim')}>
-              {`Move ${n.first || (isPet ? 'this pet' : 'this sim')} to another household`}
-            </button>
-            {movableHome && (
-              <button type="button" className="edmoves__go" onClick={() => setMoveMode('world')}>
-                {`Move ${theHousehold(n.hh)} to another world`}
+        {/* Where they live, on every tab: its menu holds the funds, the moves and the household's plan. */}
+        <div className="edhome">
+          <button
+            ref={homeRef}
+            type="button"
+            className="edhomeline"
+            aria-haspopup="menu"
+            aria-expanded={moveMode !== null}
+            aria-controls={moveMode === 'menu' ? 'edHomeMenu' : moveMode ? 'edMoveArea' : undefined}
+            onClick={() => setMoveMode(moveMode ? null : 'menu')}
+          >
+            <House aria-hidden="true" />
+            <span className="edhomeline__text">
+              <b>{homeTitle}</b>
+              {homePlace && <span>{homePlace}</span>}
+            </span>
+            <CaretDown weight="bold" className="edhomeline__caret" aria-hidden="true" />
+          </button>
+          {moveMode === 'menu' && (
+            <div
+              ref={homeMenuRef}
+              id="edHomeMenu"
+              className="edmenu edmenu--home"
+              role="menu"
+              aria-label={homeTitle}
+              onKeyDown={(e) => menuKeys(e, () => setMoveMode(null), homeRef.current)}
+            >
+              {funds && (
+                <>
+                  <div className="edmenu__note" role="presentation">
+                    <Coins aria-hidden="true" />
+                    <span>{funds}</span>
+                  </div>
+                  <div className="edmenu__sep" role="separator" />
+                </>
+              )}
+              <button type="button" role="menuitem" className="edmenu__item" onClick={() => setMoveMode('sim')}>
+                <UserSwitch aria-hidden="true" />
+                <span>{`Move ${n.first || (isPet ? 'this pet' : 'this sim')} to another household`}</span>
               </button>
-            )}
-            {n.hh && !isUnhousedGid(n.gid) && (
-              <button
-                type="button"
-                className="edmoves__go"
-                onClick={() => {
-                  setMoveMode(null);
-                  onOpenPlan();
-                }}
-              >
-                {planLink}
-              </button>
-            )}
-          </div>
-        )}
+              {movableHome && (
+                <button type="button" role="menuitem" className="edmenu__item" onClick={() => setMoveMode('world')}>
+                  <GlobeHemisphereWest aria-hidden="true" />
+                  <span>{`Move ${theHousehold(n.hh)} to another world`}</span>
+                </button>
+              )}
+              {n.hh && !isUnhousedGid(n.gid) && (
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="edmenu__item"
+                  onClick={() => {
+                    setMoveMode(null);
+                    onOpenPlan();
+                  }}
+                >
+                  <ClipboardText aria-hidden="true" />
+                  <span>{planLink}</span>
+                </button>
+              )}
+            </div>
+          )}
+        </div>
         <div className="edtabs" role="tablist" aria-label="Sections">
           {tabs.map((t) => (
             <button
