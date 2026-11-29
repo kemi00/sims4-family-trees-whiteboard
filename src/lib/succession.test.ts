@@ -8,6 +8,7 @@ import {
   heirAfterChoices,
   heirAfterHolder,
   heirAfterReady,
+  steppedDown,
   successionLine,
   withSuccessionChoice,
 } from './succession.ts';
@@ -65,6 +66,16 @@ describe('the line of succession', () => {
     // A planned heir takes the role from another plan, not from the game's heir.
     const maxHeir = withSuccessionChoice(board, { ...max, dynastyRole: 'heir', dynastyPlan: 'role' });
     assert.equal(maxHeir.find((n) => n.id === 'eric')!.dynastyRole, 'heir');
+  });
+
+  it('keeps whoever loses the heir role in the dynasty, a member', () => {
+    // Planned into the dynasty as heir: a planned member once another is heir.
+    const ann = sim('ann', { dynastyRole: 'heir', dynastyPlan: 'member' });
+    const asMember = withSuccessionChoice([vivian, ann, max], { ...max, dynastyRole: 'heir', dynastyPlan: 'role' }).find((n) => n.id === 'ann')!;
+    assert.deepEqual([asMember.dynasty, asMember.dynastyRole, asMember.dynastyPlan], ['Lewis', undefined, 'member']);
+    // In the save's dynasty with a planned role: the save's member again.
+    const planned = steppedDown(sim('bea', { dynastyRole: 'heir', dynastyPlan: 'role' }));
+    assert.deepEqual([planned.dynasty, planned.dynastyRole, planned.dynastyPlan], ['Lewis', undefined, undefined]);
   });
 });
 

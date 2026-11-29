@@ -173,6 +173,7 @@ import {
   type DynastyName,
 } from '../lib/generations.ts';
 import { dynastyRiskMap, removePlannedDynasty, renamePlannedDynasty } from '../lib/dynastyMenu.ts';
+import { steppedDown } from '../lib/succession.ts';
 import { worldTotals } from '../lib/worldTag.ts';
 import { indexPairStatus, mergePairStatus } from '../lib/pairStatus.ts';
 import { withoutSecretLinks, withoutSecretStatus } from '../lib/secrets.ts';
@@ -2503,9 +2504,8 @@ export function useWhiteboard() {
             return toCore(rest);
           }
           if (!loses(n)) return n;
-          // A sim only planned into the dynasty leaves it with the role.
-          const out = n.dynastyPlan === 'member' ? { dynasty: undefined, dynastyId: undefined, dynastyRef: undefined } : {};
-          return toCore({ ...n, ...out, dynastyRole: undefined, dynastyPlan: undefined });
+          // Whoever had the role stays in the dynasty, a member.
+          return toCore(steppedDown(n));
         }
         const next: SimNode = { ...n, ...patch };
         if (patch.x !== undefined || patch.y !== undefined) {

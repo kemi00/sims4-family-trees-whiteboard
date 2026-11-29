@@ -1001,7 +1001,7 @@ export function SimEditor({
     const holder = roleHolder ? `${roleHolder.first} ${roleHolder.sur}`.trim() : '';
     const swap = holder
       ? roleHolder!.dynastyPlan
-        ? ` Saving plans ${who} as ${role} instead of ${holder}.`
+        ? ` Saving plans ${who} as ${role} instead of ${holder}, who stays a member.`
         : ` ${holder} stays ${role} until your game changes it.`
       : '';
     const faded = role ? ' Their mark shows faded until a save has it.' : '';

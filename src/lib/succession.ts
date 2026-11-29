@@ -77,6 +77,15 @@ export function heirAfterHolder(nodes: SimNode[], beforeId: string, key: string,
 }
 
 /**
+ * `n` once another sim takes their head or heir role: still in the
+ * dynasty, a member (user, Nov 29). One planned into it stays a planned
+ * member; one the save has in it is the save's member again.
+ */
+export function steppedDown(n: SimNode): SimNode {
+  return { ...n, dynastyRole: undefined, dynastyPlan: n.dynastyPlan === 'member' ? 'member' : undefined };
+}
+
+/**
  * The board with `me` as the editor would save them: a planned head or heir
  * takes the role from another plan (the game's holder keeps it until a save
  * says otherwise), and an heir after someone takes that place from whoever
@@ -89,7 +98,7 @@ export function withSuccessionChoice(nodes: SimNode[], me: SimNode): SimNode[] {
     if (x.id === me.id) return me;
     if (!key || dynastyKey(x) !== key) return x;
     let out = x;
-    if (sole && x.dynastyRole === sole && (!plannedRole(me) || plannedRole(x))) out = { ...out, dynastyRole: undefined };
+    if (sole && x.dynastyRole === sole && (!plannedRole(me) || plannedRole(x))) out = steppedDown(out);
     if (me.heirAfter && x.heirAfter === me.heirAfter) {
       const { heirAfter: _gone, ...rest } = out;
       out = rest;
