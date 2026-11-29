@@ -2978,6 +2978,7 @@ export function WhiteboardStage({ wb, svgRef, stageRef, tipsReady, onOpenSave, o
           onLayout={positionEditor}
           markerDefs={wb.markers}
           onSetMarkers={wb.setMarkers}
+          crestOf={(key) => wb.saveGame?.dynastyStanding?.[key]?.crest}
           onDeclareParent={wb.setDeclaredParent}
           {...(PARKED.photos
             ? {}

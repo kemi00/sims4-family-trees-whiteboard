@@ -7,6 +7,7 @@ import { CloseButton, IconButton } from './CloseButton.tsx';
 import { lifeStatesOffered, packIconUrl, ROYALTY_AND_LEGACY } from '../lib/packs.ts';
 import { PET_AGES, PET_GENDERS, PET_KINDS, petAgeLabel, petPack, type PetKind } from '../lib/pets.ts';
 import { PetFamily } from './PetFamily.tsx';
+import { Crest } from './Crest.tsx';
 import {
   useEffect,
   useLayoutEffect,
@@ -88,7 +89,7 @@ import { pronounsLabel, theHousehold } from '../lib/utils.ts';
 import { heirAfterChoices, heirAfterHolder, successionLine, withSuccessionChoice, type LinePlace } from '../lib/succession.ts';
 import { joinDescendants } from '../lib/dynastyJoin.ts';
 import { simCardClass } from '../lib/simCard.ts';
-import type { BabyTry, DynastyRole, Edge, Group, PlannerCalendar, SaveGameInfo, SimMarker, SimNode, SimTitle, World } from '../types/whiteboard.ts';
+import type { BabyTry, DynastyRole, DynastyStanding, Edge, Group, PlannerCalendar, SaveGameInfo, SimMarker, SimNode, SimTitle, World } from '../types/whiteboard.ts';
 import { bornDayOf, calendarYear, dayWithYear, pairKey, parseYear, simYears, yearLabel, type DeathWindow } from '../lib/calendar.ts';
 import { gameDeathIconOf, gameDeathOf } from '../lib/simAbout.ts';
 import { parentsExpecting, parentsOf, triesSummary } from '../lib/babyTries.ts';
@@ -371,6 +372,8 @@ type Props = {
   onRemovePhoto?: () => Promise<void>;
   /** Mark a parent link as the declared parent, not by blood, or not (Edge.declared). */
   onDeclareParent?: (edgeId: string, on: boolean) => void;
+  /** A dynasty's crest from the last save, by dynasty key, for the dynasty card. */
+  crestOf?: (key: string) => DynastyStanding['crest'];
   /** The board's markers (SimMarkers), and a change to that list: one undo step, every card at once. */
   markerDefs: readonly SimMarker[];
   onSetMarkers: (next: SimMarker[], undoLabel: string) => void;
@@ -469,6 +472,7 @@ export function SimEditor({
   markerDefs,
   onSetMarkers,
   onDeclareParent,
+  crestOf,
   photoUrl,
   onPhoto,
   onRemovePhoto,
@@ -1218,20 +1222,24 @@ export function SimEditor({
         return `${t.charAt(0).toUpperCase()}${t.slice(1)}’s plan`;
       })();
 
-  /** The dynasty card's first line, from the choices as they stand: "👑 Head of the Goth dynasty". */
+  /** The dynasty card's title, from the choices as they stand: "Goth dynasty". */
   const dynWhat = (() => {
     if (dynastyChoice === NEW_DYNASTY && !target) return 'A new dynasty, with no name yet';
     if (!target) return 'Not in a dynasty';
-    const of = `the ${targetPhrase}`;
-    if (after) return `${DYNASTY_ROLES.heir.mark} Heir after ${lineName(after)}, in ${of}`;
-    if (!dynastyRole) return `In ${of}`;
-    const r = DYNASTY_ROLES[dynastyRole];
-    return `${r.mark} ${r.noun} of ${of}`;
+    return `${targetPhrase.charAt(0).toUpperCase()}${targetPhrase.slice(1)}`;
   })();
-  /** Its second line: "Gen 3 · next in line: ⚜️ Cassandra Goth", or who heads it. */
-  const dynMore = (() => {
-    if (!target) return '';
+  /**
+   * Its two lines of facts: their place and generation ("⚜️ Heir · Gen 3",
+   * "Member · Gen 3"), then who leads it ("Head: 👑 Sachiko Nishidake", or
+   * for its head "Next in line: ⚜️ Cassandra Goth").
+   */
+  const dynMore = ((): { place: string; lead: string } | null => {
+    if (!target) return null;
     const parts: string[] = [];
+    let lead = '';
+    if (after) parts.push(`${DYNASTY_ROLES.heir.mark} Heir after ${lineName(after)}`);
+    else if (dynastyRole) parts.push(`${DYNASTY_ROLES[dynastyRole].mark} ${DYNASTY_ROLES[dynastyRole].noun}`);
+    else parts.push('Member');
     if (gen && gen.key === target.key) {
       if (gen.gen) parts.push(`Gen ${gen.gen}${gen.byMarriage ? ' by marriage' : ''}`);
       else if (gen.before) parts.push('before the count');
@@ -1239,11 +1247,11 @@ export function SimEditor({
     const head = succession[0]?.place === 'head' ? succession[0].id : dynastyRows.get(target.key)?.head?.id;
     if (dynastyRole === 'head' || head === n.id) {
       const next = succession[1];
-      if (next) parts.push(`next in line: ${DYNASTY_ROLES.heir.mark} ${lineName(next.id)}`);
+      if (next) lead = `Next in line: ${DYNASTY_ROLES.heir.mark} ${lineName(next.id)}`;
     } else if (head) {
-      parts.push(`head: ${DYNASTY_ROLES.head.mark} ${lineName(head)}`);
+      lead = `Head: ${DYNASTY_ROLES.head.mark} ${lineName(head)}`;
     }
-    return parts.join(' · ');
+    return { place: parts.join(' · '), lead };
   })();
   /** The dynasty or role is the board's plan, not yet the save's. */
   const dynPlanned = (() => {
@@ -2205,14 +2213,17 @@ export function SimEditor({
                     Dynasty
                   </span>
                 </div>
-                {/* One card until it is changed: who they are in it, their generation, who's next. */}
+                {/* One card until it is changed (user, Nov 29): its crest and name, then their place in it,
+                    their generation and who heads it, on one quiet line. */}
                 <div className="eddyn">
+                  {target && <Crest crest={crestOf?.(target.key)} size={30} title={`The ${targetPhrase} crest`} />}
                   <div className="eddyn__sum">
-                    <span className="eddyn__what">
-                      <span>{dynWhat}</span>
-                      {dynPlanned && <span className="edlinks__tag">planned</span>}
+                    <span className="eddyn__top">
+                      <span className="eddyn__what">{dynWhat}</span>
+                      {dynPlanned && <span className="eddyn__planned">Planned</span>}
                     </span>
-                    {dynMore && <span className="eddyn__more">{dynMore}</span>}
+                    {dynMore && <span className="eddyn__more">{dynMore.place}</span>}
+                    {dynMore?.lead && <span className="eddyn__more">{dynMore.lead}</span>}
                   </div>
                   <button
                     type="button"

@@ -1552,11 +1552,15 @@ svg{width:100%;height:100%;display:block;touch-action:none}
 .editor .eddetails summary:hover{color:var(--ink)}
 @media (prefers-reduced-motion:reduce){ .editor .eddetails summary::before{transition:none} }
 /* The dynasty as one card until it's changed. */
-.editor .eddyn{display:flex;align-items:flex-start;gap:8px;padding:8px 10px;border-radius:8px;background:var(--recess)}
-.editor .eddyn__sum{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:2px}
-.editor .eddyn__what{font-size:12px;font-weight:700;line-height:1.35;color:var(--ink);overflow-wrap:anywhere}
-.editor .eddyn__more{font-size:11px;line-height:1.35;color:var(--ink-2);overflow-wrap:anywhere}
-.editor .eddyn .edlink{margin-top:1px}
+/* The dynasty card (user, Nov 29): crest, name and a Planned tag on one line, the facts on one quiet line, Change at the right. */
+.editor .eddyn{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:8px;background:var(--recess)}
+.editor .eddyn .crest{flex:none}
+.editor .eddyn__sum{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:1px}
+.editor .eddyn__top{display:flex;align-items:center;gap:6px;min-width:0;margin-bottom:2px}
+.editor .eddyn__what{min-width:0;font-size:12.5px;font-weight:700;line-height:1.3;color:var(--ink);overflow-wrap:anywhere}
+.editor .eddyn__planned{flex:none;padding:1px 7px;border-radius:999px;background:#ede9fe;color:#6d28d9;font-size:10.5px;font-weight:600;line-height:1.4}
+.editor .eddyn__more{font-size:11px;line-height:1.4;color:var(--ink-2);overflow-wrap:anywhere}
+.editor .eddyn .edlink{flex:none;align-self:center}
 .editor .eddyn__edit{margin-top:4px;padding:2px 0 4px}
 /* Who to count Gen 1 from: every choice said in full. */
 .editor .edroots{margin:6px 0 0;padding:0;border:none;min-width:0}
