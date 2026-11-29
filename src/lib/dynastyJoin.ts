@@ -135,7 +135,7 @@ export function babyDynastyKeys(parents: readonly SimNode[]): string[] {
 /**
  * A new planned baby's dynasty, as a plan: their parents' (`key` picks one
  * when the two are in different dynasties; with two and none picked, no
- * dynasty). A baby born to the last sim in the line of succession who has
+ * dynasty; `key` '' is no dynasty, picked in the baby menu). A baby born to the last sim in the line of succession who has
  * no children yet is the line's next heir: heir to a head, else heir after
  * that parent. Any other baby, and every adopted one, is a member.
  */
@@ -145,6 +145,7 @@ export function babyDynasty(
   edges: readonly Edge[],
   opts: { adopted?: boolean; key?: string | null } = {},
 ): Partial<SimNode> {
+  if (opts.key === '') return {};
   const keys = babyDynastyKeys(parents);
   const key = opts.key && keys.includes(opts.key) ? opts.key : keys.length === 1 ? keys[0]! : null;
   if (!key) return {};

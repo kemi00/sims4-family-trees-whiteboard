@@ -96,6 +96,9 @@ describe('a new baby’s dynasty', () => {
     assert.deepEqual(babyDynastyKeys([head, wife]), ['name:Straud', 'name:Capp']);
     assert.deepEqual(babyDynasty([head, wife], [head, wife], []), {});
     assert.equal(babyDynasty([head, wife], [head, wife], [], { key: 'name:Capp' }).dynasty, 'Capp');
+    // No dynasty, picked in the baby menu: neither, nor an heir's place.
+    assert.deepEqual(babyDynasty([head, wife], [head, wife], [], { key: '' }), {});
+    assert.deepEqual(babyDynasty([head], [head], [], { key: '' }), {});
     const outcast = sim('Out', { ...straud, dynastyRole: 'outcast' });
     assert.deepEqual(babyDynastyKeys([outcast, wife]), ['name:Capp']);
   });

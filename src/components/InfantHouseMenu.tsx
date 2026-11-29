@@ -16,8 +16,8 @@ type Props = InfantChoices & {
  * A couple's new baby, when there is something to settle first: where it
  * lives, when the parents live apart; which last name it takes, when
  * theirs differ; and which dynasty it joins, when they are in two (the
- * game asks that at birth). One question: a click on an answer plans the
- * baby. More: pick one of each, then "Plan the baby".
+ * game asks that at birth), or none. One question: a click on an answer
+ * plans the baby. More: pick one of each, then "Plan the baby".
  */
 export function InfantHouseMenu({ left, top, title, homes, surnames, surFor, dynasties, onPick, onCancel }: Props) {
   const { compact, ref, style, sheet } = useFitMenuInStage(left, top);
@@ -30,6 +30,7 @@ export function InfantHouseMenu({ left, top, title, homes, surnames, surFor, dyn
   const both = [askHome, askSur, askDyn].filter(Boolean).length > 1;
   const [gid, setGid] = useState<string | null>(askHome ? null : (homes[0]?.gid ?? null));
   const [sur, setSur] = useState<string | null>(null);
+  /** The dynasty picked ('' for none), null till one is. */
   const [dyn, setDyn] = useState<string | null>(null);
   useEffect(() => {
     // A frame later: the menu is hidden while it measures where it fits.
@@ -45,7 +46,7 @@ export function InfantHouseMenu({ left, top, title, homes, surnames, surFor, dyn
   const pickHome = (g: string) => (both ? setGid(g) : onPick(g, surFor[g] ?? ''));
   const pickSur = (s: string) => (both ? setSur(s) : onPick(homes[0]!.gid, s));
   const pickDyn = (k: string) => (both ? setDyn(k) : onPick(homes[0]!.gid, surFor[homes[0]!.gid] ?? '', k));
-  const ready = (!askHome || !!gid) && (!askSur || !!sur) && (!askDyn || !!dyn);
+  const ready = (!askHome || !!gid) && (!askSur || !!sur) && (!askDyn || dyn !== null);
   return (
     <div
       ref={ref}
@@ -102,7 +103,7 @@ export function InfantHouseMenu({ left, top, title, homes, surnames, surFor, dyn
           <p className="pmenu__ask">Which dynasty will the baby join?</p>
           {dynasties.map((d, i) => (
             <button
-              key={d.key}
+              key={d.key || 'none'}
               ref={i === 0 && !askHome && !askSur ? firstRef : undefined}
               type="button"
               className="cmenu__pick"

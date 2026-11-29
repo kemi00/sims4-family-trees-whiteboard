@@ -445,7 +445,10 @@ export type InfantChoices = {
   homes: { gid: string; title: string; sub: string }[];
   surnames: { sur: string; sub: string }[];
   surFor: Record<string, string>;
-  /** When the parents are in two dynasties: which the baby joins (dynastyKey), as the game asks at birth. */
+  /**
+   * When the parents are in two dynasties: which the baby joins (dynastyKey),
+   * as the game asks at birth, or neither (key '').
+   */
   dynasties: { key: string; title: string; sub: string }[];
 };
 
@@ -2758,7 +2761,7 @@ export function useWhiteboard() {
       destGid: string,
       sur: string,
       how?: { arrives: 'born' | 'adopted'; age?: string; gender?: string },
-      /** Of two parents in different dynasties, the one the baby joins (dynastyKey); asked in the baby menu. */
+      /** Of two parents in different dynasties, the one the baby joins (dynastyKey), or '' for neither; asked in the baby menu. */
       dynasty?: string | null,
     ): string | null => {
       const ps = parentIds.map((id) => byid[id]);
@@ -3045,7 +3048,7 @@ export function useWhiteboard() {
     });
     const surFor = Object.fromEntries(homes.map((h) => [h.gid, babySurnames(a, b, h.gid)[0] ?? a.sur]));
     const keys = babyDynastyKeys(parents);
-    const dynasties =
+    const dynasties: InfantChoices['dynasties'] =
       keys.length < 2
         ? []
         : keys.map((key) => {
@@ -3053,6 +3056,8 @@ export function useWhiteboard() {
             const role = p.dynastyRole ? DYNASTY_ROLES[p.dynastyRole].noun.toLocaleLowerCase() : '';
             return { key, title: dynastyPhrase({ name: p.dynasty! }), sub: `Like ${shortName(p)}${role ? `, its ${role}` : ''}` };
           });
+    // Or none (user, Nov 29): a baby you plan outside both.
+    if (dynasties.length) dynasties.push({ key: '', title: 'No dynasty', sub: 'Joins neither dynasty' });
     return { title: `New baby of ${shortName(a)} ＋ ${shortName(b)}`, homes, surnames, surFor, dynasties };
   }, [infantHouseMenu, byid, babySurnames]);
 
