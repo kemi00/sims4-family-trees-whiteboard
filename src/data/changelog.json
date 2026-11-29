@@ -1,6 +1,11 @@
 {
  "entries": [
   {
+   "sha": "3d0db81",
+   "date": "2026-11-29",
+   "text": "Planned secret lovers and secret children are no longer off plan when one of the lovers is married in your save: a secret runs beside the marriage. A planned secret parent sits beside the two parents the save lists, and the plan names secret lovers as such."
+  },
+  {
    "sha": "3bbc6df",
    "date": "2026-11-29",
    "text": "Opening part of a panel, such as a household\u2019s free lots, no longer moves the rest of it: panels keep room for their scrollbar, so lines above don\u2019t rewrap when it appears."
