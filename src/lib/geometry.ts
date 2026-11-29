@@ -3,6 +3,7 @@ import {
   ALIGN_TH,
   BAND,
   GRID,
+  PILL_CLEAR,
   PILL_H,
   PILL_HALF_W,
   PILL_W,
@@ -742,6 +743,25 @@ export function unionGeom(a: SimNode, b: SimNode): UnionGeom {
     const rxx = rx + S;
     const pts = `${sx},${sy} ${lx},${sy} ${lx},${ry} ${rx},${ry} ${rxx},${ry} ${rxx},${ey} ${ex},${ey}`;
     return { sx, sy, ex, ey, rx, ry, pts };
+  }
+
+  if (Math.min(L.y + L.h, R.y + R.h) < Math.max(L.y, R.y) && gap < 0) {
+    // Rows apart, one partner's card over part of the other's: round the
+    // side the lower one stands to, out of both cards' sides there (user,
+    // Nov 29). Leaving by the far side came out with the line to a partner
+    // beside them in their row (Mortimer's secret line to Beatrice, below
+    // and to his left, out of his right, with his marriage to Bella).
+    const [up, lo] = L.y < R.y ? [L, R] : [R, L];
+    const left = lo.x + lo.w / 2 <= up.x + up.w / 2;
+    const out = STUB + 2 * (PILL_HALF_W + PILL_CLEAR);
+    const jx = left ? Math.min(L.x, R.x) - out : Math.max(L.x + L.w, R.x + R.w) + out;
+    const ux = left ? up.x : up.x + up.w;
+    const uy = up.y + up.h / 2;
+    const lx = left ? lo.x : lo.x + lo.w;
+    const ly = lo.y + lo.h / 2;
+    // The pill by the lower one, so children hang below both of them.
+    const pts = `${ux},${uy} ${jx},${uy} ${jx},${ly} ${lx},${ly}`;
+    return { sx: ux, sy: uy, ex: lx, ey: ly, rx: (jx + lx) / 2, ry: ly, pts };
   }
 
   if (Math.min(L.y + L.h, R.y + R.h) < Math.max(L.y, R.y)) {

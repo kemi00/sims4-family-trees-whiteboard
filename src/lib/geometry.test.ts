@@ -10,6 +10,7 @@ import {
 } from './constants.ts';
 import {
   separateOverlappingWorldFrames,
+  unionGeom,
   introducedWorldNames,
   worldFrame,
   wheelViewport,
@@ -229,5 +230,32 @@ describe('zoomFloor', () => {
     const v = { tx: 0, ty: 0, k: ZOOM_MIN / 2 };
     assert.equal(zoomViewportAt(v, 0.5, 0, 0, svg, ZOOM_MIN), v);
     assert.equal(zoomViewportAt(v, 4, 0, 0, svg, ZOOM_MIN).k, ZOOM_MIN * 2);
+  });
+});
+
+describe('a partner line between rows, one card over part of the other (user, Nov 29)', () => {
+  // Mortimer in Gen 1; Beatrice three rows down, a little to his left.
+  const mortimer = { id: 'm', x: 405, y: 100, w: 200, h: 100 } as SimNode;
+  const beatrice = { id: 'b', x: 320, y: 800, w: 200, h: 100 } as SimNode;
+
+  it('rounds the side the lower partner stands to, out of both cards’ sides there', () => {
+    const g = unionGeom(mortimer, beatrice);
+    const pts = g.pts.split(' ').map((p) => p.split(',').map(Number));
+    // Out of Mortimer's left side, never his right, where a spouse beside him is joined.
+    assert.deepEqual(pts[0], [405, 150]);
+    assert.ok(pts[1]![0] < 320, 'out past both cards on the left');
+    // Into Beatrice's left side, the badge on that last run, beside her.
+    assert.deepEqual(pts.at(-1), [320, 850]);
+    assert.equal(g.ry, 850);
+    assert.ok(g.rx > pts[1]![0] && g.rx < 320);
+    // The same either way round.
+    assert.equal(unionGeom(beatrice, mortimer).pts, g.pts);
+  });
+
+  it('rounds the right side when the lower partner stands to the right', () => {
+    const right = { ...beatrice, x: 490 } as SimNode;
+    const pts = unionGeom(mortimer, right).pts.split(' ').map((p) => p.split(',').map(Number));
+    assert.deepEqual(pts[0], [605, 150]);
+    assert.deepEqual(pts.at(-1), [690, 850]);
   });
 });
