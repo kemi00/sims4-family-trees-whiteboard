@@ -1,6 +1,11 @@
 {
  "entries": [
   {
+   "sha": "afbd14c",
+   "date": "2026-11-29",
+   "text": "Dynasties take fewer clicks: a new dynasty's founder is its head, one tick puts their descendants in it with the eldest down the line as heirs, and new planned babies join their parent's dynasty, the first child of the line as next heir. Parents in two dynasties are asked which one."
+  },
+  {
    "sha": "4690a57",
    "date": "2026-11-29",
    "text": "Planning noble titles and adding titles of your own are parked for now: the board shows the noble titles your game gives, as the game names them. Nothing you added is lost."
