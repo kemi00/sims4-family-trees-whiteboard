@@ -179,6 +179,7 @@ import { indexPairStatus, mergePairStatus } from '../lib/pairStatus.ts';
 import { withoutSecretLinks, withoutSecretStatus } from '../lib/secrets.ts';
 import { familyOf, linksInView, type FamilyScope, type LinksView } from '../lib/family.ts';
 import { fundsByBox, money } from '../lib/funds.ts';
+import { anchorIds, keepAnchor } from '../lib/viewAnchor.ts';
 
 const INITIAL_VIEW: Viewport = { tx: 40, ty: 40, k: 0.72 };
 
@@ -969,12 +970,14 @@ export function useWhiteboard() {
 
   /**
    * By generation, a change lays the rows out again (a sim added, a link
-   * made), and cards shift along them. The view keeps what you were looking
-   * at where it was on screen: the sims the selection was about, else the
-   * card nearest the middle of the screen. A sim just added and picked that
-   * still stands off screen then is glided to.
+   * made), and cards shift along them. Switching between By household and By
+   * generation, or what Gen 1 is, moves every card. Either way the view keeps
+   * what you were looking at where it was on screen, at the same zoom: the
+   * sims the selection was about, else the card nearest the middle of the
+   * screen (anchorIds, keepAnchor). A sim just added and picked that still
+   * stands off screen then is glided to.
    */
-  const genShownRef = useRef<{ key: string; at: Record<string, SimNode>; sel: Selection } | null>(null);
+  const genShownRef = useRef<{ key: string; gen: boolean; at: Record<string, SimNode>; sel: Selection } | null>(null);
   /**
    * A sim just added by generation, picked: glided to on the frame after
    * each step of the add (placed in their household a moment later), for a
@@ -1012,51 +1015,48 @@ export function useWhiteboard() {
   useLayoutEffect(() => {
     const was = genShownRef.current;
     const key = genLaid ? `${genView}|${genFamily?.id ?? ''}` : '';
-    genShownRef.current = genLaid ? { key, at: viewById, sel } : null;
-    // Turned on, another count or another family: what frames that view frames it.
-    if (!genLaid || !was || was.key !== key || was.at === viewById) return;
+    genShownRef.current = { key, gen: !!genLaid, at: viewById, sel };
+    if (!was || was.at === viewById) return;
+    const switched = was.key !== key;
+    // By household, the hold keeps cards put (holdUntouchedCards). A family shown or brought back is glided to by its own step.
+    if (switched ? frameNextRef.current : !genLaid) return;
     // A sim just added (or still settling from an add: placed in their household a moment later).
     const now = performance.now();
     const settling = (id: string) => genFreshRef.current?.id === id && now < genFreshRef.current.until;
-    const freshId = sel?.type === 'node' && (!was.at[sel.id] || settling(sel.id)) ? sel.id : null;
+    const freshId = !switched && sel?.type === 'node' && (!was.at[sel.id] || settling(sel.id)) ? sel.id : null;
     const area = visibleAreaRef.current?.();
     if (!area) return;
-    const { k, tx, ty } = viewportRef.current;
-    const rail = genRailWidth(area.w);
-    const centre = (n: SimNode) => ({ x: (n.x + n.w / 2) * k + tx, y: (n.y + n.h / 2) * k + ty });
-    const onScreen = (n: SimNode) => {
-      const c = centre(n);
-      return c.x > rail && c.x < area.w && c.y > 0 && c.y < area.h;
-    };
-    const both = (id: string) => (was.at[id] && viewById[id] ? id : null);
-    const fromSel = (
-      !was.sel ? [] : was.sel.type === 'node' ? [was.sel.id] : was.sel.type === 'link' ? edges.filter((e) => was.sel!.type === 'link' && was.sel!.ids.includes(e.id)).flatMap((e) => [e.a, e.b]) : []
-    ).filter((id) => id !== freshId && both(id) && onScreen(was.at[id]!));
-    let ids = fromSel;
-    if (!ids.length) {
-      const mid = { x: (rail + area.w) / 2, y: area.h / 2 };
-      let best: string | null = null;
-      let bestD = Infinity;
-      for (const id in was.at) {
-        const n = was.at[id]!;
-        if (id === freshId || !both(id) || !onScreen(n)) continue;
-        const c = centre(n);
-        const d = Math.hypot(c.x - mid.x, c.y - mid.y);
-        if (d < bestD) {
-          bestD = d;
-          best = id;
-        }
+    const view = viewportRef.current;
+    const railOf = (gen: boolean) => (gen ? genRailWidth(area.w) : 0);
+    const picked = !was.sel
+      ? []
+      : was.sel.type === 'node'
+        ? [was.sel.id]
+        : edges.filter((e) => was.sel!.type === 'link' && was.sel!.ids.includes(e.id)).flatMap((e) => [e.a, e.b]);
+    const ids = anchorIds(was.at, viewById, view, { w: area.w, h: area.h, rail: railOf(was.gen) }, picked, freshId);
+    const next = keepAnchor(ids, was.at, viewById, view, switched ? railOf(!!genLaid) : 0);
+    if (next) setViewport(next);
+    else if (switched && !ids.length) {
+      // Nothing was on screen to keep: where the page opens. By generation the trees' left edge, the rows from the top; by household the whole board.
+      let x0 = Infinity;
+      let y0 = Infinity;
+      let x1 = -Infinity;
+      let y1 = -Infinity;
+      for (const n of Object.values(viewById)) {
+        x0 = Math.min(x0, n.x);
+        y0 = Math.min(y0, n.y);
+        x1 = Math.max(x1, n.x + n.w);
+        y1 = Math.max(y1, n.y + n.h);
       }
-      ids = best ? [best] : [];
-    }
-    if (ids.length) {
-      const avg = (at: Record<string, SimNode>) => ({
-        x: ids.reduce((s, id) => s + at[id]!.x + at[id]!.w / 2, 0) / ids.length,
-        y: ids.reduce((s, id) => s + at[id]!.y + at[id]!.h / 2, 0) / ids.length,
-      });
-      const a = avg(was.at);
-      const b = avg(viewById);
-      if (a.x !== b.x || a.y !== b.y) setViewport({ k, tx: tx + (a.x - b.x) * k, ty: ty + (a.y - b.y) * k });
+      if (!Number.isFinite(x0)) return;
+      if (genLaid) {
+        const k = area.w < GEN_START_NARROW_W ? GEN_START_K_NARROW : GEN_START_K;
+        const rail = genRailShown(k) ? genRailWidth(area.w) : 0;
+        setViewport({ k, tx: rail + 16 - x0 * k, ty: 24 - y0 * k });
+      } else {
+        const k = Math.max(ZOOM_MIN, Math.min((area.w - 80) / (x1 - x0), (area.h - 80) / (y1 - y0), 1.1));
+        setViewport({ k, tx: (area.w - (x1 - x0) * k) / 2 - x0 * k, ty: (area.h - (y1 - y0) * k) / 2 - y0 * k });
+      }
     }
     if (genFreshRef.current) cancelAnimationFrame(genFreshRef.current.frame);
     if (!freshId) {
