@@ -325,7 +325,7 @@ function layTrees(
   swap: ReadonlySet<string> = new Set(),
 ): {
   shapes: { shape: Shape; size: number; ids: string[] }[];
-  links: Omit<GenLinks, 'families'> & { groups: Group[] };
+  links: Omit<GenLinks, 'families'> & { groups: Group[]; fromBadge: Set<string> };
   ghosts: Map<string, GhostSpec>;
   /** Places kept for a sim whose parents' family now stands over them: their line drops straight in. */
   grafted: Set<string>;
@@ -546,6 +546,13 @@ function layTrees(
   const guestGhosts = new Map<string, string[]>();
   /** Whom each child stands under. */
   const homeOf = new Map<string, string[]>();
+  /**
+   * Children of two partners who don't stand side by side (Planned (2) Capp,
+   * of Mortimer and Beatrice, his secret lover): one line from the couple's
+   * badge, drawn the usual way like their partner line, never one from each
+   * parent's card (user, Nov 29). They still stand under one of them.
+   */
+  const fromBadge = new Set<string>();
   for (const kid of order) {
     const pp = ps(kid);
     if (!pp.length) continue;
@@ -555,6 +562,7 @@ function layTrees(
       guestGhosts.set(kid, sets.map((s) => `ghost:${kid}:${s.join('|')}`));
       continue;
     }
+    if (pp.length === 2 && sets.length === 2 && (tieMap.get(pp[0]!)?.get(pp[1]!)?.edges.length ?? 0) > 0) fromBadge.add(kid);
     groupFor(sets[0]!).entries.push({ kid, who: kid, row: gen.get(kid)! });
     homeOf.set(kid, sets[0]!);
     for (const s of sets.slice(1)) addGhost(kid, s);
@@ -898,13 +906,15 @@ function layTrees(
   const drawn = new Set<string>();
   for (const c of couples) for (const id of c.edgeIds) drawn.add(id);
   for (const g of groupBy.values()) for (const e of g.entries) {
+    // A child of partners apart hangs from their badge, drawn the usual way.
+    if (fromBadge.has(e.who)) continue;
     // A place kept for a child whose parents' family could not stand over them: the usual drawing joins them.
     if (e.kid) for (const id of edgesTo(e.kid, g.parents)) drawn.add(id);
     else if (grafted.has(e.ghost!)) for (const id of ghosts.get(e.ghost!)!.edgeIds) drawn.add(id);
   }
   for (const s of siblings) for (const id of s.edgeIds) drawn.add(id);
   const guests = [...guestGhosts.keys()].filter((sim) => hasPar(attach.get(sim)!)).map((id) => ({ id, key: coupleKey(id, attach.get(id)!) }));
-  return { shapes, links: { couples, siblings, drawn, groups: [...groupBy.values()] }, ghosts, grafted, guests };
+  return { shapes, links: { couples, siblings, drawn, groups: [...groupBy.values()], fromBadge }, ghosts, grafted, guests };
 }
 
 /**
@@ -1055,6 +1065,8 @@ export function generationLayout(
     .map((g) => ({
       parents: g.parents,
       kids: g.entries.flatMap((e) => {
+        // Its line comes from the couple's badge, drawn the usual way.
+        if (links.fromBadge.has(e.who)) return [];
         if (e.kid) return col.has(e.kid) ? [e.kid] : [];
         const ghost = ghosts.get(e.ghost!)!;
         if (!col.has(ghost.target)) return [];
@@ -1083,7 +1095,7 @@ export function generationLayout(
   grid(pets, Infinity, 'Pets', 'pets');
   // Sims left out (another family) keep their board places; the view hides them.
   if (only) for (const n of nodes) if (!only.has(n.id) || n.species) placed.push(n);
-  const { groups: _groups, ...rest } = links;
+  const { groups: _groups, fromBadge: _badge, ...rest } = links;
   return { nodes: placed, rows, links: { ...rest, families } };
 }
 

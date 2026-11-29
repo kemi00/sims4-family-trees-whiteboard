@@ -233,6 +233,36 @@ describe('generations', () => {
     assert.deepEqual({ behind, crossings, shared }, { behind: 0, crossings: 0, shared: 0 });
   });
 
+  it('leaves the line to a child of partners who don’t stand side by side to their badge (user, Nov 29)', () => {
+    // Mortimer stands with his wife Bella; his secret lover Beatrice with her husband Alexander, his son.
+    // Their child Kid carries Beatrice's name: no line of its own from either parent's card.
+    const fam = [
+      sim('Mortimer', { sur: 'Goth' }),
+      sim('Bella', { sur: 'Goth' }),
+      sim('Alexander', { sur: 'Goth' }),
+      sim('Tybalt', { sur: 'Capp', age: 'Elder' }),
+      sim('Beatrice', { sur: 'Capp' }),
+      sim('Kid', { sur: 'Capp', age: 'Child' }),
+    ];
+    const secret: Edge = { id: 'Mortimer~Beatrice', a: 'Mortimer', b: 'Beatrice', type: 'romance', secret: true };
+    const e = [
+      wed('Mortimer', 'Bella'),
+      parent('Mortimer', 'Alexander'),
+      parent('Bella', 'Alexander'),
+      parent('Tybalt', 'Beatrice'),
+      wed('Alexander', 'Beatrice'),
+      secret,
+      parent('Mortimer', 'Kid'),
+      parent('Beatrice', 'Kid'),
+    ];
+    const { links } = lineFaults(fam, e);
+    assert.ok(!links.couples.some((c) => c.edgeIds.includes(secret.id)), 'the secret lovers don’t stand side by side');
+    assert.ok(!links.drawn.has(secret.id) && !links.drawn.has('Mortimer>Kid') && !links.drawn.has('Beatrice>Kid'), 'drawn the usual way, from the badge');
+    assert.ok(!links.families.some((f) => f.kids.includes('Kid')), 'no line of the tree’s own into Kid');
+    // A child of the couple side by side keeps the tree's line.
+    assert.ok(links.drawn.has('Mortimer>Alexander') && links.drawn.has('Bella>Alexander'));
+  });
+
   it('moves the parents’ family out where it can’t stand right over them, its line reaching over through empty room', () => {
     // Thiago's sister Sofia can't stand over the bar to Cordelia V's and Thiago's three children: the Abrantes move out.
     const fam = [
