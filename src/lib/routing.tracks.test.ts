@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { computeEdgeRenderData } from './routing.ts';
+import { computeEdgeRenderData, separateTracks, type TrackUnit } from './routing.ts';
 import { householdChrome } from './tiles.ts';
-import type { BloodPath, Edge, Group, SimNode } from '../types/whiteboard.ts';
+import type { BloodPath, Edge, Group, Point, SimNode } from '../types/whiteboard.ts';
 
 function card(partial: Partial<SimNode> & Pick<SimNode, 'id' | 'x' | 'y'>): SimNode {
   return {
@@ -237,5 +237,46 @@ describe('lines into a household’s top row keep off its name and buttons', () 
     const line = into(blood, johnny)!;
     const [a, b] = line.pts.slice(-2);
     assert.ok(b![1] - a![1] >= 26, 'the usual stem');
+  });
+});
+
+describe('two families up one column (user, Nov 29)', () => {
+  const ctx = { rects: [], rbands: {}, fastRoute: true };
+  const unit = (from: number, cards: SimNode[], anchor: Point, floor: number): TrackUnit => ({
+    from,
+    to: from + 1,
+    cards,
+    anchors: [anchor],
+    ex: new Set(cards.map((n) => n.id)),
+    stems: new Set(cards.map((n) => n.id)),
+    floor,
+  });
+
+  it('moves the later family’s upright stretch to its own column, on the side crossing fewest lines', () => {
+    // Alexander's parents' line and Planned (2)'s, routed up the same clear column.
+    const pa = card({ id: 'pa', x: 0, y: 0 });
+    const ka = card({ id: 'ka', x: 500, y: 900 });
+    const pb = card({ id: 'pb', x: 0, y: 300 });
+    const kb = card({ id: 'kb', x: 700, y: 900 });
+    const blood: BloodPath[] = [
+      { ids: ['a'], pts: [[100, 100], [100, 150], [400, 150], [400, 850], [600, 850], [600, 900]] },
+      { ids: ['b'], pts: [[100, 400], [100, 450], [400, 450], [400, 860], [800, 860], [800, 900]] },
+    ];
+    separateTracks(blood, [unit(0, [pa, ka], [100, 100], 126), unit(1, [pb, kb], [100, 400], 426)], ctx);
+    assert.deepEqual(blood[0]!.pts.map((p) => p[0]).filter((x) => x === 400).length, 2, 'the first family stays');
+    // Left of the other's column: right of it, the line would cross it twice more.
+    assert.deepEqual(blood[1]!.pts, [[100, 400], [100, 450], [384, 450], [384, 860], [800, 860], [800, 900]]);
+  });
+
+  it('moves a run off another family’s, above the parents when the line climbs to the child', () => {
+    // The parents stand far below; the line climbs to a child above them.
+    const pa = card({ id: 'pa', x: -100, y: 600 });
+    const pb = card({ id: 'pb', x: 0, y: 700 });
+    const blood: BloodPath[] = [
+      { ids: ['a'], pts: [[0, 600], [0, 500], [300, 500], [300, 450]] },
+      { ids: ['b'], pts: [[100, 700], [100, 500], [400, 500], [400, 300]] },
+    ];
+    separateTracks(blood, [unit(0, [pa], [0, 600], 626), unit(1, [pb], [100, 700], 726)], ctx);
+    assert.deepEqual(blood[1]!.pts, [[100, 700], [100, 488], [400, 488], [400, 300]]);
   });
 });

@@ -1331,6 +1331,8 @@ const TRACK_SEP = 10;
 const COLUMN_GAP = 20;
 /** Where a run that would share a track tries to go instead, nearest first. */
 const TRACK_STEPS = [-12, 12, -24, 24, -36, 36];
+/** Where an upright stretch that would share a column tries to go instead, nearest first. */
+const COLUMN_STEPS = [-16, 16, -28, 28, -40, 40];
 
 type Run = { y: number; l: number; r: number };
 type Upright = { x: number; t: number; b: number };
@@ -1421,7 +1423,8 @@ export function separateTracks(blood: BloodPath[], units: TrackUnit[], ctx: Rout
     const runs = runsAt(u, y0);
     for (const dy of TRACK_STEPS) {
       const y1 = y0 + dy;
-      if (y1 < u.floor || clashes(ix, runs, y1)) continue;
+      // A run under the parents stays under them; one their line climbs to, above them, may move either way.
+      if ((y0 >= u.floor && y1 < u.floor) || clashes(ix, runs, y1)) continue;
       const moved = base.map((p): BloodPath => {
         if (!p.pts.some(at)) return p;
         const pts = p.pts.map((q): Point => (at(q) ? [q[0], y1] : q));
@@ -1462,9 +1465,115 @@ export function separateTracks(blood: BloodPath[], units: TrackUnit[], ctx: Rout
     return false;
   };
 
+  /**
+   * Moves u's upright stretches at x0 to the nearest column clear of `ix`
+   * (user, Nov 29): two families' lines routed up the same clear column ran
+   * as one, and neither's runs could move off the other's while they did.
+   * Stems into a card or out of the parents stay; the runs either side keep
+   * their way and stay off every card. False when no column will do.
+   */
+  const moveColumn = (
+    u: TrackUnit,
+    x0: number,
+    ix: Index,
+    targets: number[] = COLUMN_STEPS.map((dx) => x0 + dx),
+  ): number | null => {
+    const fixed = (p: Point): boolean =>
+      u.anchors.some((a) => Math.abs(a[0] - p[0]) < 0.5 && Math.abs(a[1] - p[1]) < 0.5) ||
+      u.cards.some(
+        (n) =>
+          p[0] >= n.x - 0.5 &&
+          p[0] <= n.x + n.w + 0.5 &&
+          (Math.abs(p[1] - n.y) < 0.5 || Math.abs(p[1] - (n.y + n.h)) < 0.5),
+      );
+    const at = (p: Point) => Math.abs(p[0] - x0) < 0.5;
+    const base = own(u);
+    if (base.some((p) => p.pts.some((q) => at(q) && fixed(q)))) return null;
+    /** How often this family's lines cross the other families': the fewer, the better the side. */
+    const allRuns = [...ix.runs.values()].flat();
+    const allCols = [...ix.cols.values()].flat();
+    const crossings = (paths: BloodPath[]): number => {
+      let n = 0;
+      for (const p of paths) {
+        for (let i = 1; i < p.pts.length; i++) {
+          const [a, b] = [p.pts[i - 1]!, p.pts[i]!];
+          if (Math.abs(a[0] - b[0]) < 0.5) {
+            const [t, bt] = [Math.min(a[1], b[1]), Math.max(a[1], b[1])];
+            n += allRuns.filter((r) => r.l < a[0] && a[0] < r.r && t < r.y && r.y < bt).length;
+          } else {
+            const [l, r] = [Math.min(a[0], b[0]), Math.max(a[0], b[0])];
+            n += allCols.filter((c) => l < c.x && c.x < r && c.t < a[1] && a[1] < c.b).length;
+          }
+        }
+      }
+      return n;
+    };
+    let best: { moved: BloodPath[]; n: number; x: number } | null = null;
+    for (const x1 of targets) {
+      const moved = base.map((p): BloodPath => {
+        if (!p.pts.some(at)) return p;
+        const pts = p.pts.map((q): Point => (at(q) ? [x1, q[1]] : q));
+        const arrows = p.arrows?.map((a) =>
+          a.dir[0] === 0 && Math.abs(a.tip[0] - x0) < 0.5 ? { ...a, tip: [x1, a.tip[1]] as Point } : a,
+        );
+        return { ...p, pts, ...(arrows ? { arrows } : {}) };
+      });
+      const ok = moved.every((p, k) => {
+        const before = base[k]!;
+        if (p === before) return true;
+        for (let i = 1; i < p.pts.length; i++) {
+          const [a, b] = [p.pts[i - 1]!, p.pts[i]!];
+          if (!at(before.pts[i - 1]!) && !at(before.pts[i]!)) continue;
+          if (Math.abs(a[0] - b[0]) < 0.5) {
+            if (inColumn(ix, a[0], Math.min(a[1], b[1]), Math.max(a[1], b[1]))) return false;
+            if (!clearSeg(ctx, a[0], a[1], b[0], b[1], u.stems)) return false;
+            continue;
+          }
+          // A run beside it keeps its way and some length, and stays off the cards and tags.
+          const was = before.pts[i]![0] - before.pts[i - 1]![0];
+          const now = b[0] - a[0];
+          if (Math.sign(now) !== Math.sign(was) || Math.abs(now) < 8) return false;
+          if (!clearSeg(ctx, a[0], a[1], b[0], b[1], u.ex)) return false;
+        }
+        return true;
+      });
+      if (!ok) continue;
+      // The nearest column on the side that crosses the fewest other lines.
+      const n = crossings(moved);
+      if (!best || n < best.n) best = { moved, n, x: x1 };
+      if (n === 0) break;
+    }
+    if (!best) return null;
+    best.moved.forEach((p, k) => {
+      blood[u.from + k] = p;
+    });
+    return best.x;
+  };
+
   const done: TrackUnit[] = [];
   let ix = indexOf(done);
   for (const u of units) {
+    // Upright stretches first: off another family's column, its runs can then move off theirs.
+    const movedCols: { x0: number; x: number }[] = [];
+    for (const x0 of [...new Set(uprights(own(u)).map((c) => Math.round(c.x)))]) {
+      const mine = uprights(own(u)).filter((c) => Math.round(c.x) === x0);
+      const shared = (c: Upright) => mine.some((m) => Math.min(m.b, c.b) - Math.max(m.t, c.t) > -COLUMN_GAP);
+      if (!(ix.cols.get(x0) ?? []).some(shared)) continue;
+      const x = moveColumn(u, mine[0]!.x, ix);
+      if (x !== null) {
+        movedCols.push({ x0: mine[0]!.x, x });
+        continue;
+      }
+      // No room for it: the family already in the column may have some.
+      for (const v of done) {
+        const theirs = uprights(own(v)).find((c) => Math.round(c.x) === x0 && shared(c));
+        if (!theirs) continue;
+        if (moveColumn(v, theirs.x, indexOf([...done.filter((w) => w !== v), u])) !== null) {
+          ix = indexOf(done);
+          break;
+        }
+      }
+    }
     for (const y0 of [...new Set(flatRuns(own(u)).map((r) => r.y))]) {
       const runs = runsAt(u, y0);
       if (!runs.length || !clashes(ix, runs, y0)) continue;
@@ -1479,6 +1588,10 @@ export function separateTracks(blood: BloodPath[], units: TrackUnit[], ctx: Rout
           break;
         }
       }
+    }
+    // Its runs settled, each column moved aside takes the side that crosses the fewest lines.
+    for (const { x0, x } of movedCols) {
+      moveColumn(u, x, ix, [x, ...COLUMN_STEPS.map((dx) => x0 + dx).filter((t) => Math.abs(t - x) > 0.5)]);
     }
     done.push(u);
     add(ix, u);
