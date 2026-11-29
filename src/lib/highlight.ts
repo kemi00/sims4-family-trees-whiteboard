@@ -1,4 +1,4 @@
-import { AGES_H, DECEASED_STATE, GENDERS, HI_AGE_UNSET, HI_DESCENDANTS, HI_DYNASTY, HI_IN_GAME, HI_MARRIED, HI_NO_CHILDREN, HI_NO_DYNASTY, HI_NO_SIBLINGS, HI_NOT_BORN, HI_PLANNED, HI_ROMANCE, HI_SIBLINGS, hiDynastyChip, householdChipRange, SPECIES_H, type HiDynastyRole } from './constants.ts';
+import { AGES_H, DECEASED_STATE, GENDERS, HI_AGE_UNSET, HI_DESCENDANTS, HI_DYNASTY, HI_IN_GAME, HI_IN_WORLD, HI_MARRIED, HI_NO_CHILDREN, HI_NO_DYNASTY, HI_NO_SIBLINGS, HI_NO_WORLD, HI_NOT_BORN, HI_PLANNED, HI_ROMANCE, HI_SIBLINGS, hiDynastyChip, householdChipRange, SPECIES_H, type HiDynastyRole } from './constants.ts';
 import { isHighlightMatch, type HighlightSets } from './utils.ts';
 import type { SimNode } from '../types/whiteboard.ts';
 
@@ -68,6 +68,9 @@ export function highlightPhrase(hi: ReadonlySet<string>, hiSingle: boolean, n: n
     // In your game: one side reads as "planned" before the noun or "in your game" after it; both are everyone.
     const planned = hi.has(HI_PLANNED) && !hi.has(HI_IN_GAME) ? 'planned' : '';
     const inGame = hi.has(HI_IN_GAME) && !hi.has(HI_PLANNED) ? ' in your game' : '';
+    // In a world or Not in any world: one side, after the noun ("female sims in a world"); both are everyone.
+    const where = hi.has(HI_IN_WORLD) === hi.has(HI_NO_WORLD) ? '' : hi.has(HI_IN_WORLD) ? 'in a world' : 'not in any world';
+    const whereText = where ? `${inGame ? ' and' : ''} ${where}` : '';
     const partnerText = allPartners || before || !partners.length ? '' : ` ${one ? 'who is' : 'who are'} ${listed(partners, 'or')}`;
     // A pair with both sides picked is everyone: said only when one side is.
     const side = (yes: string, no: string, word: string): { has?: string; not?: string } | null =>
@@ -96,7 +99,7 @@ export function highlightPhrase(hi: ReadonlySet<string>, hiSingle: boolean, n: n
       : none
         ? ` who ${one ? 'is' : 'are'} in no dynasty`
         : '';
-    groups.push([planned, before, gender, noun].filter(Boolean).join(' ') + inGame + partnerText + familyText + homeText + role);
+    groups.push([planned, before, gender, noun].filter(Boolean).join(' ') + inGame + whereText + partnerText + familyText + homeText + role);
   }
   if (pets.length) groups.push([gender, listed(pets, word)].filter(Boolean).join(' '));
   return groups.join(', plus ');

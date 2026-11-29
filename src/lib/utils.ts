@@ -3,7 +3,7 @@ import { isOngoingCouple } from './coupleStory.ts';
 import type { ChronicleEntry } from './chronicle.ts';
 import { MAGIC_REALM, homeWorld, realmGid } from './realm.ts';
 import { isUnhousedGid } from './unhoused.ts';
-import { AGES_H, DECEASED_STATE, GENDER_CHIPS, HI_DESCENDANTS, HI_DYNASTY_CHIPS, HI_FAMILY_CHIPS, HI_MARRIED, HI_NO_CHILDREN, HI_NO_SIBLINGS, HI_NOT_BORN, HI_ROMANCE, HI_SIBLINGS, hiDynastyChip, householdChipRange, HI_AGE_UNSET, HI_GAME_CHIPS, HI_IN_GAME, HI_NO_DYNASTY, HI_PLANNED, LEGACY_NOT_IN_WORLD, NEW_SIM_GENDERS, NOT_IN_WORLD, type HiDynastyRole } from './constants.ts';
+import { AGES_H, DECEASED_STATE, GENDER_CHIPS, HI_DESCENDANTS, HI_DYNASTY_CHIPS, HI_FAMILY_CHIPS, HI_MARRIED, HI_NO_CHILDREN, HI_NO_SIBLINGS, HI_NOT_BORN, HI_ROMANCE, HI_SIBLINGS, hiDynastyChip, householdChipRange, HI_AGE_UNSET, HI_GAME_CHIPS, HI_IN_GAME, HI_IN_WORLD, HI_NO_DYNASTY, HI_NO_WORLD, HI_PLANNED, HI_WORLD_CHIPS, LEGACY_NOT_IN_WORLD, NEW_SIM_GENDERS, NOT_IN_WORLD, type HiDynastyRole } from './constants.ts';
 import type {
   DeceasedMark,
   Edge,
@@ -512,7 +512,7 @@ export function isHighlightMatch(
   for (const h of hi) {
     if (GENDER_CHIPS.has(h)) genders++;
     else if (HI_DYNASTY_CHIPS.has(h)) roles++;
-    else if (HI_FAMILY_CHIPS.has(h) || HI_GAME_CHIPS.has(h)) family++;
+    else if (HI_FAMILY_CHIPS.has(h) || HI_GAME_CHIPS.has(h) || HI_WORLD_CHIPS.has(h)) family++;
     else {
       const range = householdChipRange(h);
       if (range) ranges.push(range);
@@ -550,11 +550,15 @@ export function isHighlightMatch(
     [hi.has(HI_IN_GAME), !planned.has(n.id)],
     [hi.has(HI_PLANNED), planned.has(n.id)],
   ]);
+  const worldOk = group([
+    [hi.has(HI_IN_WORLD), n.world !== NOT_IN_WORLD],
+    [hi.has(HI_NO_WORLD), n.world === NOT_IN_WORLD],
+  ]);
   const size = householdSizes?.get(n.gid);
   const sizeOk = !ranges.length || (size !== undefined && ranges.some((r) => size >= r.min && (r.max === null || size <= r.max)));
   const standing = roles ? dynastyStanding(n) : null;
   const roleOk = roles === 0 || (standing ? hi.has(hiDynastyChip(standing)) : hi.has(HI_NO_DYNASTY));
-  return ageOk && genderOk && partnerOk && kidsOk && siblingsOk && gameOk && sizeOk && roleOk;
+  return ageOk && genderOk && partnerOk && kidsOk && siblingsOk && gameOk && worldOk && sizeOk && roleOk;
 }
 
 /** Married to a sim who is alive, now (their story's last step): the Married highlight. */

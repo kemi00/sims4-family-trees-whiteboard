@@ -235,6 +235,10 @@ export const HI_AGE_UNSET = 'life:age-unset';
 export const HI_IN_GAME = 'game:in';
 export const HI_PLANNED = 'game:planned';
 export const HI_GAME_CHIPS: ReadonlySet<string> = new Set([HI_IN_GAME, HI_PLANNED]);
+/** Where they live: in one of the worlds, or in the board's Not in any world. */
+export const HI_IN_WORLD = 'world:in';
+export const HI_NO_WORLD = 'world:none';
+export const HI_WORLD_CHIPS: ReadonlySet<string> = new Set([HI_IN_WORLD, HI_NO_WORLD]);
 /** A dynasty role chip, head to outcast; `member` is a member with no role. */
 export const HI_DYNASTY = ['head', 'heir', 'member', 'outcast'] as const;
 export type HiDynastyRole = (typeof HI_DYNASTY)[number];

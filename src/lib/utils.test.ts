@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import type { Edge, SimNode } from '../types/whiteboard.ts';
-import { DECEASED_STATE, HI_AGE_UNSET, HI_DESCENDANTS, HI_IN_GAME, HI_MARRIED, HI_NO_CHILDREN, HI_NO_DYNASTY, HI_NO_SIBLINGS, HI_NOT_BORN, HI_PLANNED, HI_ROMANCE, HI_SIBLINGS, hiDynastyChip, hiHouseholdChip, hiHouseholdRange, householdChipRange } from './constants.ts';
+import { DECEASED_STATE, HI_AGE_UNSET, HI_DESCENDANTS, HI_IN_GAME, HI_IN_WORLD, HI_MARRIED, HI_NO_CHILDREN, HI_NO_DYNASTY, HI_NO_SIBLINGS, HI_NO_WORLD, HI_NOT_BORN, HI_PLANNED, HI_ROMANCE, HI_SIBLINGS, hiDynastyChip, hiHouseholdChip, hiHouseholdRange, householdChipRange, NOT_IN_WORLD } from './constants.ts';
 import { unhousedGid } from './unhoused.ts';
 import { descendantIdSet, householdSizes, partneredIdSet, parentIdSet, siblingIdSet, cleanNote, currentGid, currentWorldName, isHighlightMatch, joinNotes, migrateWhiteboardData, nextEidc, NOTE_MAX, parentLinkMakesCycle } from './utils.ts';
 
@@ -316,6 +316,21 @@ describe('the family pairs and household sizes in the highlight', () => {
     assert.deepEqual(who([HI_IN_GAME]), ['ya']);
     assert.deepEqual(who([HI_PLANNED, 'Child']), ['adoptee']);
     assert.deepEqual(who([HI_PLANNED, HI_IN_GAME]), ['ya', 'baby', 'newcomer', 'adoptee']);
+  });
+
+  it('picks sims in a world or in Not in any world, narrowing the other rows', () => {
+    const people = [
+      { id: 'home', world: 'Willow Creek', gid: 'Willow Creek||Goth' },
+      { id: 'roomless', world: 'Willow Creek', gid: unhousedGid('Willow Creek') },
+      { id: 'nowhere', world: NOT_IN_WORLD, gid: unhousedGid(NOT_IN_WORLD) },
+      { id: 'teen', world: NOT_IN_WORLD, gid: unhousedGid(NOT_IN_WORLD), age: 'Teen' },
+    ].map((x) => ({ age: 'Adult', first: x.id, sur: 'X', gender: 'Female', state: 'Sim', ...x }) as SimNode);
+    const who = (hi: string[]) => people.filter((n) => isHighlightMatch(n, new Set(hi), false, { partnered: new Set<string>() })).map((n) => n.id);
+    // A sim in a world still needing a home is in a world.
+    assert.deepEqual(who([HI_IN_WORLD]), ['home', 'roomless']);
+    assert.deepEqual(who([HI_NO_WORLD]), ['nowhere', 'teen']);
+    assert.deepEqual(who([HI_NO_WORLD, 'Teen']), ['teen']);
+    assert.deepEqual(who([HI_IN_WORLD, HI_NO_WORLD]), ['home', 'roomless', 'nowhere', 'teen']);
   });
 
   it('picks sims in no dynasty with None, beside the roles', () => {

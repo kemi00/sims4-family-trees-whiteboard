@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import type { SimNode } from '../types/whiteboard.ts';
-import { HI_AGE_UNSET, HI_DESCENDANTS, HI_IN_GAME, HI_MARRIED, HI_NO_CHILDREN, HI_NO_DYNASTY, HI_NO_SIBLINGS, HI_NOT_BORN, HI_PLANNED, HI_ROMANCE, HI_SIBLINGS, hiDynastyChip, hiHouseholdChip, hiHouseholdRange } from './constants.ts';
+import { HI_AGE_UNSET, HI_DESCENDANTS, HI_IN_GAME, HI_IN_WORLD, HI_MARRIED, HI_NO_CHILDREN, HI_NO_DYNASTY, HI_NO_SIBLINGS, HI_NO_WORLD, HI_NOT_BORN, HI_PLANNED, HI_ROMANCE, HI_SIBLINGS, hiDynastyChip, hiHouseholdChip, hiHouseholdRange } from './constants.ts';
 import { highlightActive, highlightPhrase, highlightSummary } from './highlight.ts';
 
 const sim = (id: string, extra: Partial<SimNode>): SimNode =>
@@ -50,6 +50,10 @@ describe('the highlight in words', () => {
     assert.equal(highlightPhrase(new Set([HI_PLANNED, 'Young Adult']), false, 2), 'planned young adults');
     assert.equal(highlightPhrase(new Set([HI_IN_GAME, HI_MARRIED]), false, 2), 'married sims in your game');
     assert.equal(highlightPhrase(new Set([HI_IN_GAME, HI_PLANNED]), false, 9), 'sims');
+    assert.equal(highlightPhrase(new Set([HI_IN_WORLD, 'Female']), false, 175), 'female sims in a world');
+    assert.equal(highlightPhrase(new Set([HI_NO_WORLD]), false, 1), 'sim not in any world');
+    assert.equal(highlightPhrase(new Set([HI_IN_GAME, HI_IN_WORLD]), false, 3), 'sims in your game and in a world');
+    assert.equal(highlightPhrase(new Set([HI_IN_WORLD, HI_NO_WORLD]), false, 9), 'sims');
     assert.equal(highlightPhrase(new Set([HI_AGE_UNSET]), false, 2), 'sims with no age set');
     assert.equal(highlightPhrase(new Set([HI_NO_DYNASTY]), false, 5), 'sims who are in no dynasty');
     assert.equal(highlightPhrase(new Set([HI_NO_DYNASTY, hiDynastyChip('head')]), false, 5), 'sims who are dynasty heads or in no dynasty');

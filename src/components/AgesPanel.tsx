@@ -9,16 +9,19 @@ import {
   HI_DYNASTY,
   HI_DYNASTY_CHIPS,
   HI_IN_GAME,
+  HI_IN_WORLD,
   HI_MARRIED,
   HI_NO_CHILDREN,
   HI_NO_DYNASTY,
   HI_NO_SIBLINGS,
+  HI_NO_WORLD,
   HI_NOT_BORN,
   HI_PLANNED,
   HI_ROMANCE,
   HI_SIBLINGS,
   HOUSEHOLD_LIMIT,
   NEW_SIM_GENDERS,
+  NOT_IN_WORLD,
   SPECIES,
   SPECIES_H,
   hiDynastyChip,
@@ -84,6 +87,8 @@ export function AgesPanel({
   const cntUnborn = cnt(notBorn);
   const cntUnset = cnt((n) => !hasLifeStage(n) && !notBorn(n));
   const cntPlanned = cnt((n) => planned.has(n.id));
+  const noWorld = (n: SimNode) => n.world === NOT_IN_WORLD;
+  const cntNoWorld = cnt(noWorld);
   // Household sizes: everyone at home, sims and pets, planned ones too, as the game's limit counts them.
   const homeSizes = new Map<string, number>();
   for (const n of sims) {
@@ -239,6 +244,16 @@ export function AgesPanel({
               chip(HI_PLANNED, 'Not yet', 'Planned on the board, not in your game yet: babies not born yet and sims to come', (n) => planned.has(n.id)),
             ],
             'Sims your save brought, or planned ones not in your game yet',
+          )}
+        {(cntNoWorld > 0 || hiAges.has(HI_IN_WORLD) || hiAges.has(HI_NO_WORLD)) &&
+          row(
+            'world',
+            'World',
+            [
+              chip(HI_IN_WORLD, 'In a world', 'Living in one of the worlds, with a home or still needing one', (n) => !noWorld(n)),
+              chip(HI_NO_WORLD, 'Not in any world', 'In the board’s Not in any world column: no world yet', noWorld),
+            ],
+            'Living in one of the worlds, or in Not in any world',
           )}
         {row(
           'gender',
