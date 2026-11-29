@@ -607,11 +607,6 @@ export function AppBar({
         icon={GearSix}
         onOpenMenu={openAlone}
         wrapRef={moreRef}
-        calendar={wb.planner.calendar ?? null}
-        onCalendar={wb.setCalendar}
-        calendarOpen={wb.calendarOpen}
-        onCalendarOpen={wb.setCalendarOpen}
-        game={wb.saveGame}
         onProblemReport={() => {
           const latest = changelog.entries[0];
           return problemReport({

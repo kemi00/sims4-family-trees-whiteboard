@@ -742,8 +742,6 @@ export function useWhiteboard() {
   const [chronicle, setChronicle] = useState<ChronicleEntry[]>(() => boot.chronicle ?? []);
   /** The board's calendar years, while the player has them on (PlannerCalendar). */
   const calendar = planner.calendar && !planner.calendar.off ? planner.calendar : null;
-  /** The calendar's panel (CalendarPanel), opened from ⋮ or from Your save. */
-  const [calendarOpen, setCalendarOpen] = useState(false);
   /** When each death came to light, by the story's uploads (deathWindows). */
   const deaths = useMemo(() => deathWindows(chronicle), [chronicle]);
   /** When each couple the story saw begin got together (unionDays). */
@@ -5311,8 +5309,6 @@ export function useWhiteboard() {
     photoOf,
     setPhoto,
     removePhoto,
-    calendarOpen,
-    setCalendarOpen,
     addBabyTry,
     removeBabyTry,
     setWeekScope,

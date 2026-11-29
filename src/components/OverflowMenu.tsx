@@ -1,6 +1,5 @@
 import {
   ArrowCounterClockwise,
-  CalendarBlank,
   ClipboardText,
   DotsThreeVertical,
   DownloadSimple,
@@ -12,9 +11,6 @@ import {
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { DEVELOPER_NAME } from '../lib/credits.ts';
 import { useDropdownPosition } from '../hooks/useDropdownPosition.ts';
-import type { PlannerCalendar, SaveGameInfo } from '../types/whiteboard.ts';
-import { CalendarPanel } from './CalendarPanel.tsx';
-import { calendarSummary } from '../lib/calendar.ts';
 import { CreditsPanel } from './CreditsPanel.tsx';
 import { DeveloperContact } from './DeveloperContact.tsx';
 import { ProblemReportPanel } from './ProblemReportPanel.tsx';
@@ -61,14 +57,6 @@ type Props = {
   wrapRef?: RefObject<HTMLDivElement | null>;
   /** The problem report's text, made when it is asked for (problemReport). */
   onProblemReport?: () => string;
-  /** The board's calendar years, set in its panel (CalendarPanel). */
-  calendar?: PlannerCalendar | null;
-  onCalendar?: (cal: PlannerCalendar | null) => void;
-  /** The calendar's panel, open from here or from Your save (useWhiteboard's calendarOpen). */
-  calendarOpen?: boolean;
-  onCalendarOpen?: (open: boolean) => void;
-  /** The last save read, for the calendar's "your save now". */
-  game?: SaveGameInfo | null;
 };
 
 /** One entry: its icon, its name over its note. */
@@ -125,11 +113,6 @@ export function OverflowMenu({
   icon = DotsThreeVertical,
   wrapRef: outerWrapRef,
   onProblemReport,
-  calendar = null,
-  onCalendar,
-  calendarOpen = false,
-  onCalendarOpen,
-  game = null,
 }: Props) {
   const [open, setOpen] = useState(false);
   const [creditsOpen, setCreditsOpen] = useState(false);
@@ -143,13 +126,11 @@ export function OverflowMenu({
   const { popRef, style: popStyle } = useDropdownPosition(open, wrapRef);
 
   useEffect(() => {
-    if (!open && !creditsOpen && !calendarOpen && !report) return;
+    if (!open && !creditsOpen && !report) return;
     const onPointer = (ev: PointerEvent) => {
       if (!wrapRef.current?.contains(ev.target as Node)) {
         setOpen(false);
         setCreditsOpen(false);
-        // A phone's calendar sheet folds on a press outside it, as every drawer does; only ✕ closes it.
-        if (!document.getElementById('calendar-panel')?.hasAttribute('data-detent')) onCalendarOpen?.(false);
         setReport(null);
       }
     };
@@ -157,7 +138,6 @@ export function OverflowMenu({
       if (ev.key === 'Escape') {
         ev.stopPropagation();
         if (creditsOpen) setCreditsOpen(false);
-        else if (calendarOpen) onCalendarOpen?.(false);
         else if (report) setReport(null);
         else setOpen(false);
       }
@@ -168,7 +148,7 @@ export function OverflowMenu({
       document.removeEventListener('pointerdown', onPointer, true);
       document.removeEventListener('keydown', onKey, true);
     };
-  }, [open, creditsOpen, calendarOpen, onCalendarOpen, report, wrapRef]);
+  }, [open, creditsOpen, report, wrapRef]);
 
   useEffect(() => {
     if (open) firstItemRef.current?.focus();
@@ -188,10 +168,9 @@ export function OverflowMenu({
         onClick={() => {
           if (!open) {
             onOpenMenu?.();
-            // Its own panels too: the calendar, the credits, a problem report.
+            // Its own panels too: the credits, a problem report.
             setCreditsOpen(false);
             setReport(null);
-            onCalendarOpen?.(false);
           }
           setOpen(!open);
         }}
@@ -245,25 +224,6 @@ export function OverflowMenu({
             {fileItems.map((item) => (
               <MenuEntry key={item.id} item={item} onRun={run} />
             ))}
-            {onCalendar && (
-              <button
-                type="button"
-                role="menuitem"
-                className="pop__noted"
-                onClick={() => {
-                  setOpen(false);
-                  setCreditsOpen(false);
-                  setReport(null);
-                  onCalendarOpen?.(true);
-                }}
-              >
-                <CalendarBlank aria-hidden="true" />
-                <span className="pop__text">
-                  Calendar years
-                  <small>{calendarSummary(calendar)}</small>
-                </span>
-              </button>
-            )}
             <button type="button" role="menuitem" onClick={() => run(onSave)}>
               <DownloadSimple aria-hidden="true" />
               Download the board (.json)
@@ -291,7 +251,6 @@ export function OverflowMenu({
                 onClick={() => {
                   setOpen(false);
                   setCreditsOpen(false);
-                  onCalendarOpen?.(false);
                   setReport({ text: onProblemReport() });
                 }}
               >
@@ -309,7 +268,6 @@ export function OverflowMenu({
               onClick={() => {
                 setOpen(false);
                 setReport(null);
-                onCalendarOpen?.(false);
                 setCreditsOpen(true);
               }}
             >
@@ -342,15 +300,6 @@ export function OverflowMenu({
             </button>
           </div>
         </div>
-      )}
-      {calendarOpen && onCalendar && (
-        <CalendarPanel
-          anchorRect={wrapRef.current?.getBoundingClientRect() ?? null}
-          calendar={calendar}
-          onCalendar={onCalendar}
-          game={game}
-          onClose={() => onCalendarOpen?.(false)}
-        />
       )}
       {creditsOpen && (
         <CreditsPanel
