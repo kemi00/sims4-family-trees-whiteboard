@@ -1,6 +1,11 @@
 {
  "entries": [
   {
+   "sha": "44098da",
+   "date": "2026-11-29",
+   "text": "Calendar years is now only in Your save, under On the board. The settings menu no longer lists it a second time."
+  },
+  {
    "sha": "df2682d",
    "date": "2026-11-29",
    "text": "A household\u2019s box now holds its cards with a little room around them, so a one-sim household reads as a box, not a tag with a card hanging below. It is also wide enough for the whole row of buttons. Nothing on the board moves."
