@@ -1,6 +1,11 @@
 {
  "entries": [
   {
+   "sha": "f7386aa",
+   "date": "2026-11-29",
+   "text": "Switching between By household and By generation in View now keeps the sims you were looking at where they were on screen, so the view no longer lands on an empty part of the board. The same goes for changing what Gen 1 is."
+  },
+  {
    "sha": "44098da",
    "date": "2026-11-29",
    "text": "Calendar years is now only in Your save, under On the board. The settings menu no longer lists it a second time."
