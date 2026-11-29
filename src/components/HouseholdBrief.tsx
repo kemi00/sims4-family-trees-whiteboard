@@ -10,7 +10,7 @@ import { usePanelSheet } from '../hooks/usePanelSheet.ts';
 import { useSheet } from '../hooks/useSheet.ts';
 import { SheetGrabber } from './SheetGrabber.tsx';
 import { livingPlace } from '../lib/connectionLog.ts';
-import { waitText, type ElderTime, type PlanItem, type PlanState } from '../lib/householdPlan.ts';
+import { thenText, waitText, type ElderTime, type PlanItem, type PlanState } from '../lib/householdPlan.ts';
 import { daysText, oldAgeSoonText } from '../lib/lifeClock.ts';
 import { windowText, type PlanWindow } from '../lib/matchClock.ts';
 import type { Group, SaveGameInfo, SimNode, World } from '../types/whiteboard.ts';
@@ -139,6 +139,7 @@ export function HouseholdBrief({
             {waitText(w, nameOf, hhOf)}
           </span>
         ))}
+        {i.then && <span className="brief__why">{thenText(i.then, nameOf, hhOf)}</span>}
         {i.window && <WindowLine w={i.window} babies={i.kind === 'baby'} nameOf={nameOf} hhOf={hhOf} game={game} />}
         {i.note && <span className="brief__note">{i.note}</span>}
         {i.joins && togetherText(fundsOf?.(i.joins.to)) && (

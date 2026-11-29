@@ -14,6 +14,7 @@ import {
   upNext,
   upNextReason,
   readyWhen,
+  thenText,
   waitText,
   whenLine,
   type PlanItem,
@@ -90,6 +91,43 @@ describe('planned couples', () => {
     const [w] = one(plans(nodes, [link('u1', 'Gunther', 'Lucas', 'marriage')]), 'couple:u1').waits;
     assert.equal(w!.move, 'time');
     assert.equal(waitText(w!, (id) => id, (gid) => gid), 'Lucas is a Child: Young Adult in 17 days');
+  });
+
+  it('say where the other will be in life once the younger is grown (user, Nov 29)', () => {
+    const ya = (id: string, hh: string, extra: Partial<SimNode['life']> = {}) =>
+      sim(id, hh, { life: { born: 0, stageDays: 10, stage: 'Young Adult', at: 0, ...extra } as SimNode['life'] });
+    const text = (nodes: SimNode[], g: SaveGameInfo = game) => {
+      const i = one(plans(nodes, [link('u1', 'Beatrice', 'Alexander', 'marriage')], { saveGame: g }), 'couple:u1');
+      const nameOf = (id: string) => cardName(nodes.find((n) => n.id === id)!);
+      return i.then ? thenText(i.then, nameOf, (gid) => householdName(gid, [], nodes)) : null;
+    };
+    // Everyone ages: 17 days on, the young adult is an adult with 12 left to Elder.
+    const everyone: SaveGameInfo = { ...game, playedAging: 'Yes' };
+    assert.equal(
+      text([ya('Beatrice', 'Capp'), child('Alexander', 'Goth')], everyone),
+      'When Alexander Goth is a Young Adult, Beatrice Capp will be an Adult, 12 days from Elder.',
+    );
+    // Only the active household ages: one household, the same days.
+    assert.equal(
+      text([ya('Beatrice', 'Capp'), child('Alexander', 'Capp')]),
+      'When Alexander Capp is a Young Adult, Beatrice Capp will be an Adult, 12 days from Elder.',
+    );
+    // Two households: she ages only while you play hers.
+    assert.equal(
+      text([ya('Beatrice', 'Capp'), child('Alexander', 'Goth')]),
+      'When Alexander Goth is a Young Adult, Beatrice Capp will be an Adult if you play the Capp household as long, or still a Young Adult if not.',
+    );
+    // Her household isn't aging.
+    assert.equal(
+      text([ya('Beatrice', 'Capp', { frozen: 'played' }), child('Alexander', 'Goth')], everyone),
+      'When Alexander Goth is a Young Adult, Beatrice Capp will still be a Young Adult: the Capp household isn’t aging.',
+    );
+    // An adult near the end of it: an elder by then, with no count after.
+    const adult = sim('Beatrice', 'Capp', { age: 'Adult', life: { born: 0, stageDays: 20, stage: 'Adult', at: 0 } });
+    assert.equal(text([adult, child('Alexander', 'Goth')], everyone), 'When Alexander Goth is a Young Adult, Beatrice Capp will be an Elder.');
+    // Nothing to say with both grown, or with no save facts for her.
+    assert.equal(text([ya('Beatrice', 'Capp'), ya('Alexander', 'Goth')], everyone), null);
+    assert.equal(text([sim('Beatrice', 'Capp'), child('Alexander', 'Goth')], everyone), null);
   });
 
   it('let two teens date', () => {
@@ -230,6 +268,17 @@ describe('planned babies', () => {
     const young = [sim('Sergio', 'Romeo', { age: 'Teen' }), sim('Siobhan', 'Romeo')];
     const i = one(plans([...young, kid('k1', 'Heir')], parentLinks('k1')), 'baby:Sergio|Siobhan');
     assert.deepEqual([i.state, i.waits[0]!.sim, i.waits[0]!.days], ['waiting', 'Sergio', null]);
+    // No count of days for him: nothing to say of Siobhan by then.
+    assert.equal(i.then, undefined);
+  });
+
+  it('say where the other parent will be once the younger is grown', () => {
+    const parents = [
+      sim('Sergio', 'Romeo', { age: 'Teen', life: { born: 0, stageDays: 0, stage: 'Teen', at: 0 } }),
+      sim('Siobhan', 'Romeo', { life: { born: 0, stageDays: 0, stage: 'Young Adult', at: 0 } }),
+    ];
+    const i = one(plans([...parents, kid('k1', 'Heir')], parentLinks('k1')), 'baby:Sergio|Siobhan');
+    assert.deepEqual([i.then?.waiter, i.then?.sim, i.then?.clock, i.then?.at], ['Sergio', 'Siobhan', 'along', 'Young Adult']);
   });
 
   it('can’t come once a parent has died', () => {

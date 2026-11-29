@@ -1,4 +1,14 @@
-import { GROWN_UP, daysFromBirth, daysUntilStage, everyoneAges, lifeView, paceOf, wholeDaysText } from './lifeClock.ts';
+import {
+  GROWN_UP,
+  TICKS_PER_DAY,
+  daysFromBirth,
+  daysUntilStage,
+  everyoneAges,
+  lifeView,
+  paceOf,
+  stageAfterDays,
+  wholeDaysText,
+} from './lifeClock.ts';
 import { cardName, conflictText, isPlannedSim, type PlanConflict } from './plan.ts';
 import { changesWorld, movesHousehold } from './householdMove.ts';
 import { isUnhousedGid } from './unhoused.ts';
@@ -6,6 +16,7 @@ import { edgeSourceOf, fold, joinNotes, theHousehold, uKey } from './utils.ts';
 import { ADDED_HOUSEHOLD, DECEASED_STATE } from './constants.ts';
 import { dynastyKey, dynastyNames, dynastyPhrase } from './generations.ts';
 import { catchUpText, planWindow, type PlanWindow } from './matchClock.ts';
+import { aStage, agingClock, type AgingClock } from './forecast.ts';
 import type { Edge, Group, HouseholdMove, PairStatus, SaveGameInfo, SimNode } from '../types/whiteboard.ts';
 import { heirAfterReady } from './succession.ts';
 
@@ -74,6 +85,32 @@ export type PlanItem = {
   yourNote?: string;
   /** A whole household moving in with another: the households (its money goes along). */
   joins?: { from: string; to: string };
+  /** Waiting on one of two to grow up: where the other will be in life by then. */
+  then?: PlanThen;
+};
+
+/**
+ * Where the other of two will be in life once the one a plan waits on is
+ * grown (user, Nov 29): "When Alexander Goth is a Young Adult, Beatrice
+ * Capp will be an Adult, 17 days from Elder."
+ */
+export type PlanThen = {
+  /** The one the plan waits on, and the stage it waits for. */
+  waiter: string;
+  stage: string;
+  /** The other one, and the household they age in. */
+  sim: string;
+  gid: string;
+  /**
+   * along: they age on the same days as the one waited on; apart: only on
+   * days you play their own household; still: their household isn't aging.
+   */
+  clock: 'along' | 'apart' | 'still';
+  /** Their stage now, and after as many days of aging as the wait. */
+  now: string;
+  at: string;
+  /** Aging along: the days from then to their next stage; none for an elder. */
+  next?: { stage: string; days: number };
 };
 
 /** `{ yourNote }` to spread into an item, or nothing. */
@@ -260,6 +297,64 @@ export function readyWhen(waits: { name: string; w: PlanWait | null }[], hhOf: (
 }
 
 /**
+ * Where `p` will be in life when `w`, the wait on `waiter`, is over, or
+ * undefined when the board can't tell: no save facts for them, or no
+ * count of days for the wait. Counted on the days that age each of them,
+ * as the matchmaking clock is.
+ */
+function partnerThen(
+  waiter: SimNode,
+  p: SimNode,
+  w: PlanWait,
+  game: SaveGameInfo,
+  homeOf: (n: SimNode) => string,
+): PlanThen | undefined {
+  const life = p.life && !p.species && p.life.stage === p.age ? p.life : null;
+  if (!life || w.days === null) return undefined;
+  const gid = homeOf(p);
+  const theirs = agingClock({ ...p, gid }, game);
+  const its = agingClock({ ...waiter, gid: homeOf(waiter) }, game);
+  if (theirs === 'unknown') return undefined;
+  const pace = paceOf(game);
+  /** Days aged since the save's facts, for one who ages every day: the clock ran on. */
+  const since = (n: SimNode, c: AgingClock) => (c === 'always' && n.life ? Math.max(0, (game.clock - n.life.at) / TICKS_PER_DAY) : 0);
+  const wait = Math.max(0, w.days - since(waiter, its));
+  const base = since(p, theirs);
+  const after = (d: number) => stageAfterDays(life.stage, life.stageDays, base + d, pace, life.newborn);
+  const now = after(0);
+  const out = { waiter: waiter.id, stage: w.stage, sim: p.id, gid, now };
+  if (theirs === 'never') return { ...out, clock: 'still', at: now };
+  const own = (c: AgingClock) => c === 'played' || c === 'paused';
+  const along = theirs === 'always' || (own(theirs) && own(its) && homeOf(waiter) === gid);
+  const at = after(wait);
+  if (!along) return { ...out, clock: 'apart', at };
+  const nextStage = stageAt(at) >= 0 ? STAGES[stageAt(at) + 1] : undefined;
+  const to = nextStage ? daysUntilStage(life.stage, life.stageDays, nextStage, pace, life.newborn) : null;
+  return {
+    ...out,
+    clock: 'along',
+    at,
+    ...(nextStage && to !== null ? { next: { stage: nextStage, days: Math.max(0, to - base - wait) } } : {}),
+  };
+}
+
+/**
+ * The other of two in a sentence: "When Alexander Goth is a Young Adult,
+ * Beatrice Capp will be an Adult, 17 days from Elder."
+ */
+export function thenText(t: PlanThen, nameOf: (id: string) => string, hhOf: (gid: string) => string): string {
+  const when = `When ${nameOf(t.waiter)} is ${aStage(t.stage)}, ${nameOf(t.sim)}`;
+  if (t.clock === 'still') return `${when} will still be ${aStage(t.now)}: ${hhOf(t.gid)} isn’t aging.`;
+  if (t.clock === 'apart') {
+    return t.at === t.now
+      ? `${when} will still be ${aStage(t.now)}.`
+      : `${when} will be ${aStage(t.at)} if you play ${hhOf(t.gid)} as long, or still ${aStage(t.now)} if not.`;
+  }
+  const next = t.next ? `, ${wholeDaysText(t.next.days)} from ${t.next.stage}` : '';
+  return `${when} will ${t.at === t.now ? 'still ' : ''}be ${aStage(t.at)}${next}.`;
+}
+
+/**
  * Every plan item on the board. `conflicts` are planConflicts(nodes,
  * edges), which the board works out anyway; their links and planned
  * children show only as off plan.
@@ -294,6 +389,17 @@ export function householdPlans(opts: {
   /** What `n` still needs before reaching `stage`; null when nothing. */
   const waitOn = (n: SimNode, stage: string): PlanWait | null => stageWait(n, stage, ctx);
 
+  /** Two waiting on one of them to grow up: where the other will be by then. */
+  const thenOf = (pair: SimNode[], waits: PlanWait[]): { then?: PlanThen } => {
+    const w = waits.length === 1 ? waits[0]! : null;
+    if (pair.length !== 2 || !w || w.why !== 'tooYoung' || w.move === 'ageUp' || !saveGame) return {};
+    const waiter = pair.find((p) => p.id === w.sim);
+    const other = pair.find((p) => p.id !== w.sim);
+    if (!waiter || !other || isPlannedSim(other)) return {};
+    const then = partnerThen(waiter, other, w, saveGame, homeOf);
+    return then ? { then } : {};
+  };
+
   const items: PlanItem[] = [];
   const inCouple = new Set<string>();
 
@@ -327,6 +433,7 @@ export function householdPlans(opts: {
       gids: uniq([a.gid, b.gid]),
       waits,
       ...(window ? { window } : {}),
+      ...thenOf([a, b], waits),
       ...noted(e.note),
     });
   }
@@ -375,6 +482,7 @@ export function householdPlans(opts: {
         state: waits.length ? 'waiting' : 'ready',
         text: `${by} ${parents.length > 1 ? 'adopt' : 'adopts'} ${babiesText(kids)}`,
         waits,
+        ...thenOf(parents, waits),
       });
       continue;
     }
@@ -386,6 +494,7 @@ export function householdPlans(opts: {
       text: `${who}: ${babiesText(kids)}`,
       waits,
       ...(window ? { window } : {}),
+      ...thenOf(parents, waits),
     });
   }
 
