@@ -504,7 +504,7 @@ export function householdPlans(opts: {
       text = `Find or create ${name(find[0]!.sim)} ${e.type === 'marriage' ? 'to marry' : 'for'} ${other}`;
     } else if (e.type === 'marriage') {
       text = tags.get(uKey(a.id, b.id))?.includes('engaged') ? `${A} and ${B} are engaged: the wedding is next` : `Marry ${A} and ${B}`;
-    } else text = `Get ${A} and ${B} together`;
+    } else text = e.secret ? `Make ${A} and ${B} secret lovers` : `Get ${A} and ${B} together`;
     inCouple.add(a.id).add(b.id);
     const window = find.length ? null : planWindow([a, b], saveGame, homeOf);
     items.push({

@@ -208,7 +208,11 @@ export type PlanConflict = {
  * - a planned parent of a sim the save gives two other parents.
  *
  * A planned couple's planned children go with it. Links kept with "Keep my
- * plan" are left out.
+ * plan" are left out. Secrets run beside what the family sees (user, Nov
+ * 29): planned secret lovers aren't off plan for a marriage or a romance in
+ * the save, only for a death; secret lovers in the save don't make anyone
+ * taken; and a planned secret parent sits beside the two parents the save
+ * lists.
  */
 export function planConflicts(nodes: SimNode[], edges: Edge[]): PlanConflict[] {
   const byId = new Map(nodes.map((n) => [n.id, n]));
@@ -221,9 +225,10 @@ export function planConflicts(nodes: SimNode[], edges: Edge[]): PlanConflict[] {
   for (const e of edges) {
     if (e.type === 'parent') {
       parentsOf.set(e.b, [...(parentsOf.get(e.b) ?? []), e]);
-    } else if (!planned(e) && COUPLE.has(e.type) && !e.ending && !past.has(e.id) && !endedByPassing(e, dead)) {
+    } else if (!planned(e) && COUPLE.has(e.type) && !e.secret && !e.ending && !past.has(e.id) && !endedByPassing(e, dead)) {
       // A couple with a planned divorce or breakup is free in the plan, and
-      // so is one a passing ended: the widowed are single.
+      // so is one a passing ended: the widowed are single. Secret lovers
+      // don't make anyone taken.
       settledWith.set(e.a, [...(settledWith.get(e.a) ?? []), { type: e.type, other: e.b }]);
       settledWith.set(e.b, [...(settledWith.get(e.b) ?? []), { type: e.type, other: e.a }]);
     }
@@ -245,7 +250,8 @@ export function planConflicts(nodes: SimNode[], edges: Edge[]): PlanConflict[] {
     let found: Omit<PlanConflict, 'edgeId' | 'a' | 'b' | 'children'> | null = null;
     const gone = [u.a, u.b].find(dead);
     if (gone) found = { kind: 'deceased', dead: gone, strong: true };
-    for (const type of ['marriage', 'romance'] as const) {
+    // Secret lovers are planned beside a marriage or a romance, not instead of one.
+    for (const type of u.secret ? [] : (['marriage', 'romance'] as const)) {
       if (found) break;
       for (const [sim, other] of [
         [u.a, u.b],
@@ -267,8 +273,8 @@ export function planConflicts(nodes: SimNode[], edges: Edge[]): PlanConflict[] {
     }
   }
   for (const e of edges) {
-    // An adoption adds a parent beside the ones the game gave: no conflict.
-    if (e.type !== 'parent' || e.adopted || !planned(e) || e.plan === 'kept' || covered.has(e.id)) continue;
+    // An adoption, or a secret parent, adds a parent beside the ones the game gave: no conflict.
+    if (e.type !== 'parent' || e.adopted || e.secret || !planned(e) || e.plan === 'kept' || covered.has(e.id)) continue;
     const others = (parentsOf.get(e.b) ?? []).filter((p) => !planned(p) && p.a !== e.a);
     if (others.length < 2) continue;
     out.push({ edgeId: e.id, kind: 'otherParents', a: e.a, b: e.b, children: [], strong: true });

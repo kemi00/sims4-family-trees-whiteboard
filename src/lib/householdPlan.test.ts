@@ -142,6 +142,12 @@ describe('planned couples', () => {
     assert.equal(text([sim('Beatrice', 'Capp'), child('Alexander', 'Goth')], everyone), null);
   });
 
+  it('name secret lovers as such, not as a couple getting together', () => {
+    const nodes = [sim('Mortimer', 'Goth'), sim('Beatrice', 'Capp')];
+    const secret = { ...link('u1', 'Mortimer', 'Beatrice', 'romance'), secret: true as const };
+    assert.equal(one(plans(nodes, [secret]), 'couple:u1').text, 'Make Mortimer Goth and Beatrice Capp secret lovers');
+  });
+
   it('let two teens date', () => {
     const teen = (id: string, hh: string) => sim(id, hh, { age: 'Teen' });
     const items = plans([teen('Ana', 'A'), teen('Ben', 'B')], [link('u1', 'Ana', 'Ben', 'romance')]);

@@ -135,6 +135,41 @@ describe('plans the game went against', () => {
     assert.equal(planConflicts(nodes2.map((n) => ({ ...n, state: 'Sim' })), edges2)[0]?.kind, 'marriedElsewhere');
   });
 
+  it('lets planned secret lovers be beside a marriage, with their secret child (user, Nov 29)', () => {
+    // Mortimer is married to Bella in the game; Beatrice is planned as his secret lover, with a child.
+    const people = [sim('Mortimer', { gender: 'Male' }), sim('Bella'), sim('Beatrice'), planned('Kid')];
+    const secret = { ...link('u1', 'Mortimer', 'Beatrice', 'romance', 'planned'), secret: true as const };
+    const links = [
+      link('v1', 'Mortimer', 'Bella', 'marriage'),
+      secret,
+      { ...link('u2', 'Mortimer', 'Kid', 'parent', 'planned'), secret: true as const },
+      link('u3', 'Beatrice', 'Kid', 'parent', 'planned'),
+    ];
+    assert.deepEqual(planConflicts(people, links), []);
+    // Beatrice dating someone else in the game doesn't stop it either.
+    assert.deepEqual(planConflicts([...people, sim('Dirk')], [...links, link('v2', 'Beatrice', 'Dirk', 'romance')]), []);
+    // A death still ends it, the child with it.
+    const gone = planConflicts(people.map((n) => (n.id === 'Mortimer' ? { ...n, state: 'Deceased' } : n)), links);
+    assert.deepEqual(gone.map((c) => [c.kind, c.edgeId, c.children]), [['deceased', 'u1', ['Kid']]]);
+    // Planned as an open romance, it is still off plan.
+    const open = links.map((e) => (e.id === 'u1' ? link('u1', 'Mortimer', 'Beatrice', 'romance', 'planned') : e));
+    assert.equal(planConflicts(people, open)[0]?.kind, 'marriedElsewhere');
+  });
+
+  it('doesn’t count secret lovers in the save as being with someone', () => {
+    const secretly = edges.map((e) => (e.id === 'v1' ? { ...e, type: 'romance' as const, secret: true as const } : e));
+    assert.deepEqual(planConflicts(nodes, secretly), []);
+  });
+
+  it('lets a planned secret parent sit beside the two parents the save lists', () => {
+    const people = [sim('Mortimer'), sim('Bella'), sim('Beatrice'), sim('Kid', { age: 'Child' })];
+    const links = [link('v1', 'Mortimer', 'Kid', 'parent'), link('v2', 'Bella', 'Kid', 'parent')];
+    const secret = { ...link('u1', 'Beatrice', 'Kid', 'parent', 'planned'), secret: true as const };
+    assert.deepEqual(planConflicts(people, [...links, secret]), []);
+    // An open one is still off plan.
+    assert.equal(planConflicts(people, [...links, link('u1', 'Beatrice', 'Kid', 'parent', 'planned')])[0]?.kind, 'otherParents');
+  });
+
   it('calls dating someone else softer, and a death final', () => {
     const dating = edges.map((e) => (e.id === 'v1' ? { ...e, type: 'romance' as const } : e));
     assert.deepEqual(
