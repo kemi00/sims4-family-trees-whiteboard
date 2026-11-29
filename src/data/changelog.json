@@ -1,6 +1,11 @@
 {
  "entries": [
   {
+   "sha": "df2682d",
+   "date": "2026-11-29",
+   "text": "A household\u2019s box now holds its cards with a little room around them, so a one-sim household reads as a box, not a tag with a card hanging below. It is also wide enough for the whole row of buttons. Nothing on the board moves."
+  },
+  {
    "sha": "1e86c7d",
    "date": "2026-11-29",
    "text": "A tidier dynasty card in the editor: the dynasty\u2019s crest and name with a Planned tag beside it, then their place and generation on one line and who leads the dynasty on the next."
