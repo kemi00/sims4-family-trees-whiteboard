@@ -332,7 +332,7 @@ export function HouseholdBrief({
             {folds && (
               <button type="button" className="brief__more" aria-expanded={allWaiting} onClick={() => setAllWaiting((o) => !o)}>
                 {allWaiting ? <CaretUp weight="bold" aria-hidden="true" /> : <CaretDown weight="bold" aria-hidden="true" />}
-                {allWaiting ? 'Show fewer' : `${list.length - WAITING_SHOWN} more waiting`}
+                <span>{allWaiting ? 'Show fewer' : `${list.length - WAITING_SHOWN} more waiting`}</span>
               </button>
             )}
           </section>
@@ -409,6 +409,7 @@ function HomeSection({
 }) {
   const { lot } = room;
   const people = room.sims + room.planned;
+  const [lotsOpen, setLotsOpen] = useState(false);
   const who = [
     room.sims ? `${room.sims} ${room.sims === 1 ? 'sim' : 'sims'}` : '',
     room.planned ? `${room.planned} planned` : '',
@@ -430,35 +431,59 @@ function HomeSection({
       {cash && movingTo(cash.funds, lot) && <MovePrice lot={lot} hh={hh} cash={cash} />}
       {room.overCap && (
         <p className="brief__homewarn">
-          {people + room.pets} in one household: the game allows {HOUSEHOLD_MAX}. Someone has to move out before
-          everyone planned is born.
+          <Warning weight="bold" aria-hidden="true" />
+          <span>
+            {people + room.pets} in one household: the game allows {HOUSEHOLD_MAX}. Someone has to move out before everyone
+            planned is born.
+          </span>
         </p>
       )}
       {room.short && (
         <p className="brief__homewarn">
-          The house has {lot.beds === 1 ? '1 bedroom' : `${lot.beds} bedrooms`}: build on, or move to a lot with more.
+          <Warning weight="bold" aria-hidden="true" />
+          <span>
+            The house has {lot.beds === 1 ? '1 bedroom' : `${lot.beds} bedrooms`}: build on, or move to a lot with more.
+          </span>
         </p>
       )}
       {lot.kind === 'empty' && (
-        <p className="brief__homewarn">An empty lot: build them a home with about {room.rooms} bedrooms.</p>
+        <p className="brief__homewarn">
+          <Warning weight="bold" aria-hidden="true" />
+          <span>An empty lot: build them a home with about {room.rooms} bedrooms.</span>
+        </p>
       )}
       {room.fits.length > 0 && (
         <>
-          <p className="brief__homefit">Free in {world}, with room for them:</p>
-          <ul className="brief__homelots">
-            {room.fits.map((l) => (
-              <li key={l.name}>
-                <span>
-                  <b>{l.name}</b>, {l.nb} <span className="brief__homefacts">{lotFacts(l)}</span>
-                </span>
-                {onMoveToLot && (
-                  <button type="button" onClick={() => onMoveToLot(l)}>
-                    Move here
-                  </button>
-                )}
-              </li>
-            ))}
-          </ul>
+          {/* Folded until asked for (user, Nov 29): a suggestion, not the home's story. */}
+          <button
+            type="button"
+            className="brief__more brief__homefit"
+            aria-expanded={lotsOpen}
+            aria-controls="briefFreeLots"
+            title={`Free in ${world}, with room for everyone, planned babies too`}
+            onClick={() => setLotsOpen((o) => !o)}
+          >
+            {lotsOpen ? <CaretUp weight="bold" aria-hidden="true" /> : <CaretDown weight="bold" aria-hidden="true" />}
+            <span>{`${room.fits.length === 1 ? '1 free lot' : `${room.fits.length} free lots`} with room for them`}</span>
+          </button>
+          {lotsOpen && (
+            <ul id="briefFreeLots" className="brief__homelots">
+              {room.fits.map((l) => (
+                <li key={l.name}>
+                  <span className="brief__lot">
+                    <b>{l.name}</b>
+                    <span>{l.nb}</span>
+                    <span>{lotFacts(l)}</span>
+                  </span>
+                  {onMoveToLot && (
+                    <button type="button" aria-label={`Move here: ${l.name}, ${l.nb}`} onClick={() => onMoveToLot(l)}>
+                      Move here
+                    </button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
         </>
       )}
     </section>
