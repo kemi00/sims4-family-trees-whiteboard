@@ -1,6 +1,11 @@
 {
  "entries": [
   {
+   "sha": "6b9b4a1",
+   "date": "2026-11-29",
+   "text": "Highlight has a World row: light up the sims living in a world, leaving out those in Not in any world, or only those in Not in any world."
+  },
+  {
    "sha": "8612534",
    "date": "2026-11-29",
    "text": "Naming a new heir or head no longer takes the one before out of the dynasty: they stay in it as a member."
