@@ -342,6 +342,54 @@ export function unionStemJunctionY(exitY: number, tagsBottom?: number): number {
   return Math.max(belowExit, tagsBottom + STUB);
 }
 
+/** How far in from a card's corner a parent line drops when it leaves the centre. */
+export const CORNER_DROP_IN = 36;
+/** A card above a child counts as over it when the gap between them is at most this. */
+const OVER_GAP = TILE * 1.5;
+
+/**
+ * The card right over `child`: across its top centre and close above it, so
+ * a line dropping into that centre seems to come down from it. Null when
+ * nothing is.
+ */
+export function cardOver(child: SimNode, cards: readonly SimNode[]): SimNode | null {
+  const cx = child.x + child.w / 2;
+  let best: SimNode | null = null;
+  for (const n of cards) {
+    if (n.id === child.id) continue;
+    const bottom = n.y + n.h;
+    if (bottom > child.y + 0.5 || child.y - bottom > OVER_GAP) continue;
+    if (cx < n.x || cx > n.x + n.w) continue;
+    if (!best || bottom > best.y + best.h) best = n;
+  }
+  return best;
+}
+
+/**
+ * `pts`, a parent line ending in `child`'s top centre, dropping in instead
+ * by the corner it arrives from (user, Nov 29): under a card that isn't
+ * the child's parent, a drop into the centre lines up under that card and
+ * reads as its child. Null when it stays in the centre: a line arriving
+ * straight down, one already arriving near that corner, or no clear way.
+ */
+export function cornerDrop(pts: Point[], child: SimNode, ctx: RoutingContext): Point[] | null {
+  const n = pts.length;
+  if (n < 3) return null;
+  const cx = child.x + child.w / 2;
+  const tip = pts[n - 1]!;
+  const turn = pts[n - 2]!;
+  const from = pts[n - 3]!;
+  if (Math.abs(tip[0] - cx) > 0.5 || Math.abs(tip[1] - child.y) > 0.5) return null;
+  // The last stretch is a drop, after a run across.
+  if (Math.abs(turn[0] - cx) > 0.5 || turn[1] >= tip[1] - 0.5) return null;
+  if (Math.abs(from[1] - turn[1]) > 0.5 || Math.abs(from[0] - cx) < 0.5) return null;
+  const side = Math.sign(from[0] - cx);
+  const x = cx + side * (child.w / 2 - CORNER_DROP_IN);
+  if (Math.abs(from[0] - cx) <= Math.abs(x - cx) + 0.5) return null;
+  if (!clearSeg(ctx, x, turn[1], x, child.y, new Set([child.id, ownTag(child)]))) return null;
+  return [...pts.slice(0, n - 2), [x, turn[1]], [x, child.y]];
+}
+
 /**
  * Guarantee the path ends with a vertical stem into the child's top center.
  * Any horizontal fork must meet at or above {@link childStemJunctionY}
@@ -1931,6 +1979,33 @@ export function computeEdgeRenderData(
   }
   separateTracks(BLOOD, tracks, ctx);
 
+  // A child under a card that isn't one of its parents takes its parent
+  // lines in by the corner they arrive from, not under that card's centre.
+  const shown = [...homes.values()].flat();
+  const childOfEdge = new Map(pEdges.map((e) => [e.id, e.b]));
+  const overOf = new Map<string, SimNode | null>();
+  for (let i = 0; i < BLOOD.length; i++) {
+    const p = BLOOD[i]!;
+    const last = p.pts[p.pts.length - 1];
+    if (!last) continue;
+    const child = p.ids
+      .map((id) => byid[childOfEdge.get(id) ?? ''])
+      .find((c) => !!c && Math.abs(c.x + c.w / 2 - last[0]) < 0.5 && Math.abs(c.y - last[1]) < 0.5);
+    if (!child) continue;
+    if (!overOf.has(child.id)) overOf.set(child.id, cardOver(child, shown));
+    const over = overOf.get(child.id);
+    if (!over || (parentsOf[child.id] ?? []).includes(over.id)) continue;
+    const pts = cornerDrop(p.pts, child, ctx);
+    if (!pts) continue;
+    const arrows = (p.arrows ?? []).flatMap((a): Arrow[] => {
+      if (Math.abs(a.tip[0] - last[0]) > 0.5 || Math.abs(a.tip[1] - last[1]) > 0.5) return [a];
+      const tip = endArrow(pts);
+      return tip ? [tip] : [];
+    });
+    const { arrows: _old, ...rest } = p;
+    BLOOD[i] = arrows.length ? { ...rest, pts, arrows } : { ...rest, pts };
+  }
+
   const unionRenders: UnionRender[] = unions.map((e) => {
     const g0 = uPath.get(e.id)!;
     return {
@@ -1961,7 +2036,12 @@ export function computeEdgeRenderData(
   }
   const secrets: SecretMark[] = [...secretIds].map(([child, ids]) => {
     const n = byid[child]!;
-    return { child, at: [n.x + n.w / 2, n.y - STUB / 2], ids };
+    // On the stem the secret parent's line ends in: by a corner, when it drops in there.
+    const end = BLOOD.map((p) => p.ids.some((id) => ids.includes(id)) && p.pts[p.pts.length - 1]).find(
+      (q): q is Point => !!q && Math.abs(q[1] - n.y) < 0.5 && q[0] >= n.x && q[0] <= n.x + n.w,
+    );
+    const x = end ? end[0] : n.x + n.w / 2;
+    return { child, at: [x, n.y - STUB / 2], ids };
   });
 
   const customs: CustomRender[] = edges

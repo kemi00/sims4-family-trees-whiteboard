@@ -762,3 +762,40 @@ describe('a child with birth and adoptive parents', () => {
     }
   });
 });
+
+describe('a child right under someone who is not their parent', () => {
+  // Mortimer far left; Alexander, no parent of the child, right above where it sits.
+  const mortimer = card({ id: 'mortimer', x: 0, y: 0, w: 200, h: 100 });
+  const alexander = card({ id: 'alexander', x: 600, y: 0, w: 200, h: 100 });
+  const kid = card({ id: 'kid', x: 600, y: 200, w: 200, h: 100 });
+  const route = (nodes: SimNode[], edges: Edge[]) =>
+    computeEdgeRenderData({ nodes, edges, groups: [], show: { groups: false, worlds: false }, packVis: () => true, fastRoute: true });
+  const line: Edge = { id: 'p1', a: 'mortimer', b: 'kid', type: 'parent', source: 'planned' };
+  /** The stretch of p1 that ends in the child's top (in one household it also has a trunk). */
+  const into = (data: ReturnType<typeof route>, top: number) =>
+    data.blood.find((p) => p.ids.includes('p1') && p.pts.at(-1)![1] === top)!;
+  const endOf = (data: ReturnType<typeof route>, top: number) => into(data, top).pts.at(-1)!;
+
+  it('takes the line in by the corner it arrives from, not under that card’s centre (user, Nov 29)', () => {
+    const data = route([mortimer, alexander, kid], [line]);
+    const p = into(data, 200);
+    assert.deepEqual(p.pts.at(-1), [600 + 36, 200]);
+    // Still a drop into the top, with its arrowhead there.
+    const [x0, y0] = p.pts.at(-2)!;
+    assert.equal(x0, 636);
+    assert.ok(y0 < 200);
+    assert.ok(p.arrows?.some((a) => a.tip[0] === 636 && a.tip[1] === 200));
+  });
+
+  it('keeps the centre under its own parent, and with nothing close above', () => {
+    const under = card({ id: 'kid', x: 0, y: 200, w: 200, h: 100 });
+    assert.deepEqual(endOf(route([mortimer, alexander, under], [line]), 200), [100, 200]);
+    const far = card({ id: 'kid', x: 600, y: 400, w: 200, h: 100 });
+    assert.deepEqual(endOf(route([mortimer, alexander, far], [line]), 400), [700, 400]);
+  });
+
+  it('puts a secret parent’s lock on the stem it drops in by', () => {
+    const data = route([mortimer, alexander, kid], [{ ...line, secret: true }]);
+    assert.deepEqual(data.secrets?.[0]?.at, [636, 200 - STUB / 2]);
+  });
+});

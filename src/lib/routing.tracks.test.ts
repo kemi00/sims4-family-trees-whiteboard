@@ -98,7 +98,9 @@ describe('two families never share a track', () => {
   it('keeps every line ending in the child’s top, and moves no fixed end', () => {
     const blood = route(nodes, edges);
     const ends = blood.map((p) => p.pts[p.pts.length - 1]!.join(','));
-    assert.ok(ends.includes('100,200'), 'into Umber');
+    // Umber sits right under Luna, who isn't her mother: Tallulah's line drops
+    // in by the corner it arrives from, not under the mare (user, Nov 29).
+    assert.ok(ends.includes('164,200'), 'into Umber, by her right corner');
     assert.ok(ends.includes('700,200'), 'into Starbrite');
     const starts = blood.map((p) => p.pts[0]!.join(','));
     assert.ok(starts.includes('100,100'), 'out of Luna');
