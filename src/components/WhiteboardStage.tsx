@@ -2891,6 +2891,7 @@ export function WhiteboardStage({ wb, svgRef, stageRef, tipsReady, onOpenSave, o
           elders={eldersOf(wb.nodes, briefGroup.gid, wb.saveGame)}
           nameOf={nameOfSim}
           hhOf={hhOf}
+          colorOf={(gid) => wb.groups.find((g) => g.gid === gid)?.color}
           fromSave={!!wb.saveGame}
           game={wb.saveGame}
           {...(onPoster ? { onPoster: () => onPoster(briefGroup.gid) } : {})}

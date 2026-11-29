@@ -87,6 +87,29 @@ export type PlanItem = {
   joins?: { from: string; to: string };
   /** Waiting on one of two to grow up: where the other will be in life by then. */
   then?: PlanThen;
+  /** The same, drawn: both of them on one track of days, when they age on the same days. */
+  track?: PlanTrack;
+  /** One sim moving between households: from where, to where (world, when it changes). */
+  moving?: { sim: string; from?: MovePlace; to: MovePlace };
+};
+
+export type MovePlace = { gid: string; hh: string; world?: string };
+
+/** A sim's life stages on a plan's track, in days from today. */
+export type TrackLane = { sim: string; segs: { stage: string; from: number; to: number }[] };
+
+/**
+ * Two sims' lives side by side on the days ahead (user, Nov 29): when the
+ * plan can happen, and when the one who could carry turns Elder.
+ */
+export type PlanTrack = {
+  /** Days the track shows, from today. */
+  days: number;
+  lanes: TrackLane[];
+  /** The day the one waited on reaches the stage the plan needs. */
+  ready: number;
+  /** The day the one who could carry turns Elder: the end of the window for babies. */
+  elder?: { sim: string; day: number };
 };
 
 /**
@@ -338,6 +361,61 @@ function partnerThen(
   };
 }
 
+/** Days aged since the save's facts, for one who ages every day: the clock ran on. */
+function sinceFacts(n: SimNode, game: SaveGameInfo, homeOf: (n: SimNode) => string): number {
+  const c = agingClock({ ...n, gid: homeOf(n) }, game);
+  return c === 'always' && n.life ? Math.max(0, (game.clock - n.life.at) / TICKS_PER_DAY) : 0;
+}
+
+/** `n`'s life stages from today up to `days` on, or null without save facts for them. */
+function trackLane(n: SimNode, days: number, game: SaveGameInfo, homeOf: (n: SimNode) => string): TrackLane | null {
+  const life = n.life && !n.species && n.life.stage === n.age ? n.life : null;
+  if (!life) return null;
+  const pace = paceOf(game);
+  const since = sinceFacts(n, game, homeOf);
+  const start = stageAfterDays(life.stage, life.stageDays, since, pace, life.newborn);
+  let at = stageAt(start === 'Newborn' ? 'Infant' : start);
+  if (at < 0) return null;
+  const segs: TrackLane['segs'] = [];
+  let from = 0;
+  while (at < STAGES.length && from < days) {
+    const next = STAGES[at + 1];
+    const reach = next ? daysUntilStage(life.stage, life.stageDays, next, pace, life.newborn) : null;
+    const to = reach === null ? days : Math.min(days, Math.max(from, reach - since));
+    if (to > from) segs.push({ stage: STAGES[at]!, from, to });
+    if (reach === null || to >= days) break;
+    from = to;
+    at += 1;
+  }
+  return { sim: n.id, segs };
+}
+
+/**
+ * The track for two waiting on one of them, `waiter`, to reach `w.stage`,
+ * when they age on the same days; null when the board can't draw it.
+ */
+function planTrack(
+  waiter: SimNode,
+  other: SimNode,
+  w: PlanWait,
+  window: PlanWindow | null | undefined,
+  game: SaveGameInfo,
+  homeOf: (n: SimNode) => string,
+  /** Who the plan names first: their lane goes on top. */
+  first: string,
+): PlanTrack | null {
+  if (w.days === null) return null;
+  const ready = Math.max(0, w.days - sinceFacts(waiter, game, homeOf));
+  const closes = window && !window.elders ? window.closes : undefined;
+  const elder = closes && (closes.id === waiter.id || closes.id === other.id) ? { sim: closes.id, day: closes.days } : undefined;
+  const end = Math.max(ready, elder?.day ?? 0);
+  const days = end + Math.max(2, end * 0.15);
+  // In the order the plan names them.
+  const lanes = (first === waiter.id ? [waiter, other] : [other, waiter]).map((n) => trackLane(n, days, game, homeOf));
+  if (lanes.some((l) => !l?.segs.length)) return null;
+  return { days, lanes: lanes as TrackLane[], ready, ...(elder ? { elder } : {}) };
+}
+
 /**
  * The other of two in a sentence: "When Alexander Goth is a Young Adult,
  * Beatrice Capp will be an Adult, 17 days from Elder."
@@ -389,15 +467,20 @@ export function householdPlans(opts: {
   /** What `n` still needs before reaching `stage`; null when nothing. */
   const waitOn = (n: SimNode, stage: string): PlanWait | null => stageWait(n, stage, ctx);
 
-  /** Two waiting on one of them to grow up: where the other will be by then. */
-  const thenOf = (pair: SimNode[], waits: PlanWait[]): { then?: PlanThen } => {
+  /**
+   * Two waiting on one of them to grow up: where the other will be by
+   * then, and both on one track of days when they age on the same days.
+   */
+  const thenOf = (pair: SimNode[], waits: PlanWait[], window?: PlanWindow | null): { then?: PlanThen; track?: PlanTrack } => {
     const w = waits.length === 1 ? waits[0]! : null;
     if (pair.length !== 2 || !w || w.why !== 'tooYoung' || w.move === 'ageUp' || !saveGame) return {};
     const waiter = pair.find((p) => p.id === w.sim);
     const other = pair.find((p) => p.id !== w.sim);
     if (!waiter || !other || isPlannedSim(other)) return {};
     const then = partnerThen(waiter, other, w, saveGame, homeOf);
-    return then ? { then } : {};
+    if (!then) return {};
+    const track = then.clock === 'along' ? planTrack(waiter, other, w, window, saveGame, homeOf, pair[0]!.id) : null;
+    return { then, ...(track ? { track } : {}) };
   };
 
   const items: PlanItem[] = [];
@@ -433,7 +516,7 @@ export function householdPlans(opts: {
       gids: uniq([a.gid, b.gid]),
       waits,
       ...(window ? { window } : {}),
-      ...thenOf([a, b], waits),
+      ...thenOf([a, b], waits, window),
       ...noted(e.note),
     });
   }
@@ -494,7 +577,7 @@ export function householdPlans(opts: {
       text: `${who}: ${babiesText(kids)}`,
       waits,
       ...(window ? { window } : {}),
-      ...thenOf(parents, waits),
+      ...thenOf(parents, waits, window),
     });
   }
 
@@ -641,6 +724,11 @@ export function householdPlans(opts: {
       kind: 'move',
       state: 'ready',
       text: `Move ${cardName(n)}${from} to the ${step.toHh} household${worlds ? ` (${step.toWorld})` : ''}`,
+      moving: {
+        sim: n.id,
+        ...(from ? { from: { gid: step.fromGid, hh: step.fromHh, ...(worlds ? { world: step.fromWorld } : {}) } } : {}),
+        to: { gid: step.toGid, hh: step.toHh, ...(worlds ? { world: step.toWorld } : {}) },
+      },
       sims: [n.id],
       gids: uniq([step.toGid, ...(from ? [step.fromGid] : [])]),
       waits: [],

@@ -125,6 +125,18 @@ describe('planned couples', () => {
     // An adult near the end of it: an elder by then, with no count after.
     const adult = sim('Beatrice', 'Capp', { age: 'Adult', life: { born: 0, stageDays: 20, stage: 'Adult', at: 0 } });
     assert.equal(text([adult, child('Alexander', 'Goth')], everyone), 'When Alexander Goth is a Young Adult, Beatrice Capp will be an Elder.');
+    // Drawn on one track of days, in the order the plan names them: her stages to Elder, his to Young Adult, the ready day and her Elder day.
+    // He can't carry, so the window for babies ends when she turns Elder.
+    const nodes = [ya('Beatrice', 'Capp'), { ...child('Alexander', 'Goth'), gender: 'Male' }];
+    const track = one(plans(nodes, [link('u1', 'Beatrice', 'Alexander', 'marriage')], { saveGame: everyone }), 'couple:u1').track!;
+    assert.deepEqual([track.ready, track.elder, track.days], [17.5, { sim: 'Beatrice', day: 30 }, 34.5]);
+    const stages = track.lanes.map((l) => `${l.sim}: ${l.segs.map((x) => `${x.stage} ${x.from}-${x.to}`).join(', ')}`);
+    assert.deepEqual(stages, [
+      'Beatrice: Young Adult 0-9, Adult 9-30, Elder 30-34.5',
+      'Alexander: Child 0-7, Teen 7-17.5, Young Adult 17.5-31.5, Adult 31.5-34.5',
+    ]);
+    // Not drawn when she ages only while hers is played: their days don't line up.
+    assert.equal(one(plans(nodes, [link('u1', 'Beatrice', 'Alexander', 'marriage')]), 'couple:u1').track, undefined);
     // Nothing to say with both grown, or with no save facts for her.
     assert.equal(text([ya('Beatrice', 'Capp'), ya('Alexander', 'Goth')], everyone), null);
     assert.equal(text([sim('Beatrice', 'Capp'), child('Alexander', 'Goth')], everyone), null);

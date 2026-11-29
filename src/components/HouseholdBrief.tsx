@@ -10,12 +10,29 @@ import { usePanelSheet } from '../hooks/usePanelSheet.ts';
 import { useSheet } from '../hooks/useSheet.ts';
 import { SheetGrabber } from './SheetGrabber.tsx';
 import { livingPlace } from '../lib/connectionLog.ts';
-import { thenText, waitText, type ElderTime, type PlanItem, type PlanState } from '../lib/householdPlan.ts';
-import { daysText, oldAgeSoonText } from '../lib/lifeClock.ts';
+import { thenText, waitText, type ElderTime, type MovePlace, type PlanItem, type PlanState, type PlanTrack, type PlanWait } from '../lib/householdPlan.ts';
+import { daysText, oldAgeSoonText, wholeDaysText } from '../lib/lifeClock.ts';
 import { windowText, type PlanWindow } from '../lib/matchClock.ts';
 import type { Group, SaveGameInfo, SimNode, World } from '../types/whiteboard.ts';
 import { WorldMoveForm } from './WorldMoveForm.tsx';
-import { BookOpenText, ImageSquare } from '../icons.ts';
+import {
+  ArrowLeft,
+  ArrowRight,
+  BabyCarriage,
+  BookOpenText,
+  CaretDown,
+  CaretUp,
+  Crown,
+  HandHeart,
+  Heart,
+  HeartBreak,
+  Hourglass,
+  ImageSquare,
+  MagnifyingGlass,
+  SuitcaseRolling,
+  Warning,
+  type Icon,
+} from '../icons.ts';
 import { NEEDS_HOME_LABEL } from '../lib/constants.ts';
 import { needsHome } from '../lib/whereTheyLive.ts';
 
@@ -63,6 +80,8 @@ type Props = {
   };
   /** Any household's money: a whole household moving in brings its funds along. */
   fundsOf?: (gid: string) => BoxFunds | undefined;
+  /** A household's colour, for the dot beside its name in a move. */
+  colorOf?: (gid: string) => string | undefined;
   /** Set when the household can move to another world: the board's worlds and households. */
   move?: {
     worlds: World[];
@@ -79,10 +98,40 @@ function listNames(names: string[]): string {
 }
 
 const SECTIONS: { state: PlanState; title: string }[] = [
-  { state: 'ready', title: 'Ready' },
+  { state: 'ready', title: 'Ready to do' },
   { state: 'waiting', title: 'Waiting' },
   { state: 'offPlan', title: 'Off plan' },
 ];
+
+/** Waiting plans shown before the rest fold away (user, Nov 29). */
+const WAITING_SHOWN = 2;
+
+/** What kind of step a plan is, at a glance. */
+function iconOf(i: PlanItem): Icon {
+  if (i.state === 'offPlan') return Warning;
+  if (i.kind === 'move') return !i.moving ? SuitcaseRolling : ArrowRight;
+  if (i.kind === 'couple') return i.id.startsWith('end:') ? HeartBreak : Heart;
+  if (i.kind === 'baby') return i.text.includes(' adopt') ? HandHeart : BabyCarriage;
+  if (i.kind === 'find') return MagnifyingGlass;
+  return Crown;
+}
+
+/**
+ * What a waiting plan waits for, in a few words for its chip: "in 17
+ * days", "17 days of play", "a birth first". The longest of its waits
+ * on time, else the first that isn't.
+ */
+function waitChip(waits: PlanWait[]): string | null {
+  const timed = waits.filter((w) => w.why === 'tooYoung' && w.days !== null && w.move !== 'ageUp');
+  const last = timed.sort((a, b) => b.days! - a.days!)[0];
+  if (last) return last.move === 'time' ? `in ${wholeDaysText(last.days!)}` : `${wholeDaysText(last.days!)} of play`;
+  const w = waits[0];
+  if (!w) return null;
+  if (w.why === 'notBorn') return 'a birth first';
+  if (w.why === 'notInGame') return 'find them first';
+  if (w.why === 'notHead') return 'a new head first';
+  return w.move === 'ageUp' ? 'an age-up first' : 'grows up first';
+}
 
 /**
  * One household's plan, for the household you feel like playing: what
@@ -112,6 +161,7 @@ export function HouseholdBrief({
   onStory,
   money: cash,
   fundsOf,
+  colorOf,
   move,
 }: Props) {
   const sheet = usePanelSheet();
@@ -120,6 +170,7 @@ export function HouseholdBrief({
   // Its own lot menu ("Move to a lot") is part of it.
   useLightDismiss(ref, onClose, { keep: '.menu' });
   const [moveOpen, setMoveOpen] = useState(false);
+  const [allWaiting, setAllWaiting] = useState(false);
   const place = [lot, livingPlace(group.nb, group.world)].filter(Boolean).join(', ');
   /** The board's box for sims with no home yet: titled for what it waits on, in the ⚠ chips' amber. */
   const homeless = needsHome(group.gid);
@@ -130,25 +181,62 @@ export function HouseholdBrief({
     onFocus: () => onHover(ids),
     onBlur: () => onHover(null),
   });
-  const line = (i: PlanItem) => (
-    <li key={i.id}>
-      <button type="button" className={`brief__item brief__item--${i.state}`} {...hover(i.sims)} onClick={() => onPick(i)}>
-        {i.text}
-        {i.waits.map((w) => (
-          <span key={`${w.sim}|${w.why}`} className="brief__why">
-            {waitText(w, nameOf, hhOf)}
-          </span>
-        ))}
-        {i.then && <span className="brief__why">{thenText(i.then, nameOf, hhOf)}</span>}
-        {i.window && <WindowLine w={i.window} babies={i.kind === 'baby'} nameOf={nameOf} hhOf={hhOf} game={game} />}
-        {i.note && <span className="brief__note">{i.note}</span>}
-        {i.joins && togetherText(fundsOf?.(i.joins.to)) && (
-          <span className="brief__money">{togetherText(fundsOf?.(i.joins.to))}</span>
-        )}
-        {i.yourNote && <span className="brief__yours">{i.yourNote}</span>}
-      </button>
-    </li>
+  /** A household's name with its colour dot, and its world when the move changes worlds. */
+  const hhTag = (p: MovePlace) => (
+    <span className="brief__hh">
+      <span className="brief__hhdot" style={{ background: colorOf?.(p.gid) ?? 'var(--rule)' }} aria-hidden="true" />
+      {p.hh}
+      {p.world ? `, ${p.world}` : ''}
+    </span>
   );
+  /** A sim's move as seen from this household: moving out to one, or in from one. */
+  const moveTitle = (i: PlanItem) => {
+    const m = i.moving!;
+    const who = nameOf(m.sim);
+    if (m.to.gid === group.gid) return m.from ? <>{who} moves in from {hhTag(m.from)}</> : <>{who} moves in</>;
+    if (m.from?.gid === group.gid || !m.from) return <>{who} moves to {hhTag(m.to)}</>;
+    return <>{who} moves from {hhTag(m.from)} to {hhTag(m.to)}</>;
+  };
+  const line = (i: PlanItem, card = false) => {
+    const Ico = i.moving && i.moving.to.gid === group.gid ? ArrowLeft : iconOf(i);
+    const chip = i.state === 'waiting' ? waitChip(i.waits) : null;
+    // The track shows when the one waited on grows up: their wait needs no line of its own.
+    const waits = i.track ? i.waits.filter((w) => w.sim !== i.then?.waiter) : i.waits;
+    return (
+      <li key={i.id}>
+        <button
+          type="button"
+          className={`brief__row brief__row--${i.state}${card ? ' brief__row--card' : ''}`}
+          aria-label={[i.text, chip].filter(Boolean).join(', ')}
+          {...hover(i.sims)}
+          onClick={() => onPick(i)}
+        >
+          <span className="brief__ico" aria-hidden="true">
+            <Ico weight="bold" />
+          </span>
+          <span className="brief__body">
+            <span className="brief__top">
+              <span className="brief__text">{i.moving ? moveTitle(i) : i.text}</span>
+              {chip && <span className="brief__chip">{chip}</span>}
+            </span>
+            {waits.map((w) => (
+              <span key={`${w.sim}|${w.why}`} className="brief__why">
+                {waitText(w, nameOf, hhOf)}
+              </span>
+            ))}
+            {i.track && <Track t={i.track} nameOf={nameOf} />}
+            {i.then && <span className="brief__why">{thenText(i.then, nameOf, hhOf)}</span>}
+            {i.window && <WindowLine w={i.window} babies={i.kind === 'baby'} nameOf={nameOf} hhOf={hhOf} game={game} />}
+            {i.note && <span className="brief__note">{i.note}</span>}
+            {i.joins && togetherText(fundsOf?.(i.joins.to)) && (
+              <span className="brief__money">{togetherText(fundsOf?.(i.joins.to))}</span>
+            )}
+            {i.yourNote && <span className="brief__yours">{i.yourNote}</span>}
+          </span>
+        </button>
+      </li>
+    );
+  };
 
   return (
     <aside
@@ -228,6 +316,10 @@ export function HouseholdBrief({
       {SECTIONS.map(({ state, title }) => {
         const list = items.filter((i) => i.state === state);
         if (!list.length) return null;
+        // Waiting plans are cards; the first few show, the rest fold.
+        const cards = state === 'waiting';
+        const folds = cards && list.length > WAITING_SHOWN + 1;
+        const shown = folds && !allWaiting ? list.slice(0, WAITING_SHOWN) : list;
         return (
           <section key={state} className="brief__section">
             <h3>
@@ -236,21 +328,32 @@ export function HouseholdBrief({
             {state === 'offPlan' && (
               <p className="brief__hint">The game went another way. Open one of these sims to follow the game or keep your plan.</p>
             )}
-            <ul>{list.map(line)}</ul>
+            <ul className={cards ? 'brief__cards' : 'brief__rows'}>{shown.map((i) => line(i, cards))}</ul>
+            {folds && (
+              <button type="button" className="brief__more" aria-expanded={allWaiting} onClick={() => setAllWaiting((o) => !o)}>
+                {allWaiting ? <CaretUp weight="bold" aria-hidden="true" /> : <CaretDown weight="bold" aria-hidden="true" />}
+                {allWaiting ? 'Show fewer' : `${list.length - WAITING_SHOWN} more waiting`}
+              </button>
+            )}
           </section>
         );
       })}
       {elders.length > 0 && (
         <section className="brief__section">
           <h3>Elders</h3>
-          <ul>
+          <ul className="brief__rows">
             {elders.map((e) => (
               <li key={e.id}>
-                <button type="button" className="brief__item brief__item--elder" {...hover([e.id])} onClick={() => onPickSim(e.id)}>
-                  {nameOf(e.id)}
-                  <span className="brief__why">
-                    Elder for {daysText(e.elderDays)} · {oldAgeSoonText(e.oldAgeIn)}
-                    {e.frozen ? ' of aging' : ''}
+                <button type="button" className="brief__row brief__row--elder" {...hover([e.id])} onClick={() => onPickSim(e.id)}>
+                  <span className="brief__ico" aria-hidden="true">
+                    <Hourglass weight="bold" />
+                  </span>
+                  <span className="brief__body">
+                    <span className="brief__text">{nameOf(e.id)}</span>
+                    <span className="brief__why">
+                      Elder for {daysText(e.elderDays)} · {oldAgeSoonText(e.oldAgeIn)}
+                      {e.frozen ? ' of aging' : ''}
+                    </span>
                   </span>
                 </button>
               </li>
@@ -265,7 +368,7 @@ export function HouseholdBrief({
             Playing {hhOf(group.gid)} also helps {unblocks.length === 1 ? 'this plan' : `these ${unblocks.length} plans`} in
             other households:
           </p>
-          <ul>{unblocks.map(line)}</ul>
+          <ul className="brief__rows">{unblocks.map((i) => line(i))}</ul>
         </section>
       )}
       <p className="brief__foot">
@@ -362,6 +465,65 @@ function HomeSection({
   );
 }
 
+
+/** "Young Adult" as it fits a short stretch of track. */
+const SHORT_STAGE: Record<string, string> = { 'Young Adult': 'YA' };
+
+/** About how wide a lane's stages are in the 300px panel. */
+const TRACK_PX = 196;
+
+/**
+ * Two sims' lives on the days ahead, one lane each (user, Nov 29): their
+ * stages, the day the plan can happen and the day the one who could carry
+ * turns Elder. The sentences under it say the same in words.
+ */
+function Track({ t, nameOf }: { t: PlanTrack; nameOf: (id: string) => string }) {
+  const pct = (d: number) => `${(Math.min(d, t.days) / t.days) * 100}%`;
+  /** Room for a stage's name, on a track about TRACK_PX wide: its whole name, a short one, or none. */
+  const label = (stage: string, share: number) => {
+    const room = share * TRACK_PX;
+    if (room >= stage.length * 5.6 + 6) return stage;
+    const short = SHORT_STAGE[stage] ?? stage;
+    return room >= short.length * 5.6 + 6 ? short : '';
+  };
+  const grown = (stage: string) => stage === 'Young Adult' || stage === 'Adult';
+  const elderLate = t.elder && t.elder.day <= t.days;
+  /** Where the ready day falls along the track: its label keeps inside it. */
+  const share = Math.min(t.ready, t.days) / t.days;
+  return (
+    <span className="brief__track" aria-hidden="true">
+      <span className="brief__lanes">
+        {t.lanes.map((l) => (
+          <span key={l.sim} className="brief__lane">
+            <span className="brief__lanename">{nameOf(l.sim).split(' ')[0]}</span>
+            <span className="brief__segs">
+              {l.segs.map((s) => (
+                <span
+                  key={s.stage}
+                  className={`brief__seg${grown(s.stage) ? ' brief__seg--grown' : s.stage === 'Elder' ? ' brief__seg--elder' : ''}`}
+                  style={{ left: pct(s.from), width: `calc(${pct(s.to)} - ${pct(s.from)})` }}
+                  title={s.stage}
+                >
+                  {label(s.stage, (s.to - s.from) / t.days)}
+                </span>
+              ))}
+            </span>
+          </span>
+        ))}
+        <span className="brief__marks">
+          <span className="brief__mark brief__mark--ready" style={{ left: pct(t.ready) }} />
+          {elderLate && <span className="brief__mark brief__mark--elder" style={{ left: pct(t.elder!.day) }} />}
+        </span>
+      </span>
+      <span className="brief__axis">
+        {share >= 0.3 && <span>Today</span>}
+        <span className={`brief__axisready brief__axisready--${share < 0.3 ? 'start' : share > 0.7 ? 'end' : 'mid'}`} style={{ left: pct(t.ready) }}>
+          Ready
+        </span>
+      </span>
+    </span>
+  );
+}
 
 /**
  * A couple's or a baby's matchmaking clock under its plan line: when the

@@ -1631,13 +1631,44 @@ svg{width:100%;height:100%;display:block;touch-action:none}
 .brief__section h3{display:flex;align-items:center;gap:6px;margin:12px 0 5px;font-size:11px;font-weight:700;letter-spacing:.02em;color:var(--ink-3)}
 .brief__count{min-width:17px;padding:0 5px;border-radius:999px;background:var(--recess);color:var(--ink-2);font-size:10.5px;text-align:center}
 .brief ul{display:flex;flex-direction:column;gap:5px;margin:0;padding:0;list-style:none}
-.brief__item{--tone:var(--rule);display:block;width:100%;box-sizing:border-box;padding:7px 9px;border:1px solid var(--line);border-left:3px solid var(--tone);border-radius:8px;background:#fff;color:var(--ink);font:inherit;font-size:12px;font-weight:600;line-height:1.4;text-align:left;cursor:pointer}
-.brief__item:hover{background:var(--accent-soft)}
-.brief__item:focus-visible{outline:none;box-shadow:0 0 0 3px var(--accent-ring)}
-.brief__item--ready{--tone:#2f8f5b}
-.brief__item--waiting{--tone:#8a94a3}
-.brief__item--offPlan{--tone:#b45309}
-.brief__item--elder{--tone:#697380}
+/* Ready, off plan, elders: one list of rows. Waiting: a card each (user, Nov 29). */
+.brief ul.brief__rows{gap:0;border:1px solid var(--line);border-radius:8px;background:#fff;overflow:hidden}
+.brief ul.brief__rows>li+li{border-top:1px solid var(--line)}
+.brief__row{--tone:var(--ink-2);--tone-soft:var(--recess);display:flex;align-items:flex-start;gap:8px;width:100%;box-sizing:border-box;padding:7px 9px;border:0;background:#fff;color:var(--ink);font:inherit;font-size:12px;line-height:1.4;text-align:left;cursor:pointer}
+.brief__row:hover{background:var(--accent-soft)}
+.brief__row:focus-visible{outline:none;box-shadow:inset 0 0 0 2px var(--accent)}
+.brief__row--card{border:1px solid var(--line);border-radius:8px}
+.brief__row--card:focus-visible{box-shadow:0 0 0 3px var(--accent-ring)}
+.brief__row--ready{--tone:var(--done);--tone-soft:var(--done-soft)}
+.brief__row--waiting{--tone:var(--plan);--tone-soft:#efe9fd}
+.brief__row--offPlan{--tone:var(--warn-strong);--tone-soft:var(--warn-soft)}
+.brief__ico{flex:none;display:flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;background:var(--tone-soft);color:var(--tone);font-size:12px}
+.brief__body{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;padding-top:2px}
+.brief__top{display:flex;align-items:flex-start;gap:6px}
+.brief__text{flex:1 1 auto;min-width:0;font-weight:500;overflow-wrap:anywhere}
+.brief__row--card .brief__text{font-weight:600}
+.brief__chip{flex:none;margin-top:-1px;padding:1px 7px;border-radius:999px;background:var(--tone-soft);color:var(--tone);font-size:10.5px;font-weight:600;white-space:nowrap}
+.brief__hh{white-space:nowrap}
+.brief__hhdot{display:inline-block;width:8px;height:8px;margin:0 4px 0 1px;border-radius:50%;vertical-align:0}
+.brief__more{display:flex;align-items:center;gap:5px;margin-top:5px;padding:3px 4px;border:0;border-radius:6px;background:none;color:var(--ink-2);font:inherit;font-size:11.5px;font-weight:600;cursor:pointer}
+.brief__more:hover{background:var(--hover);color:var(--ink)}
+.brief__more:focus-visible{outline:none;box-shadow:0 0 0 3px var(--accent-ring)}
+/* Two lives on the days ahead: one lane each, the ready day in violet, Elder in amber. */
+.brief__track{display:block;margin:8px 0 3px -30px}
+.brief__lanes{position:relative;display:flex;flex-direction:column;gap:4px}
+.brief__lane{display:flex;align-items:center;gap:6px}
+.brief__lanename{flex:0 0 52px;overflow:hidden;font-size:10.5px;color:var(--ink-2);white-space:nowrap}
+.brief__segs{position:relative;flex:1 1 auto;height:16px;border-radius:4px;background:var(--recess);overflow:hidden}
+.brief__seg{position:absolute;top:0;bottom:0;box-sizing:border-box;padding:0 3px;border-right:2px solid #fff;background:var(--recess);color:var(--ink-2);font-size:10px;line-height:16px;white-space:nowrap;overflow:hidden}
+.brief__seg--grown{background:#e6defc;color:#4c1d95}
+.brief__seg--elder{background:var(--warn-soft);color:var(--warn)}
+.brief__marks{position:absolute;top:-3px;bottom:-3px;left:58px;right:0;pointer-events:none}
+.brief__mark{position:absolute;top:0;bottom:0;margin-left:-1px;border-left:2px solid var(--plan)}
+.brief__mark--elder{border-left:2px dashed var(--warn-strong)}
+.brief__axis{position:relative;display:block;height:14px;margin:4px 0 0 58px;font-size:10.5px;color:var(--ink-3)}
+.brief__axisready{position:absolute;top:0;color:var(--plan);font-weight:600;white-space:nowrap}
+.brief__axisready--mid{transform:translateX(-50%)}
+.brief__axisready--end{transform:translateX(-100%)}
 .brief__why,.brief__note{display:block;margin-top:3px;font-size:11px;font-weight:400}
 .brief__why{color:var(--ink-2)}
 .brief__note{color:#8a5a00}
