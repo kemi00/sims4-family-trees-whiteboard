@@ -24,6 +24,8 @@ export type ChildChoice = {
   arrives: ChildArrival;
   parents: string[];
   sur: string;
+  /** Of parents in two dynasties, the one the child joins (dynastyKey), asked like the last name. */
+  dynasty?: string;
   age?: string;
   gender?: string;
 };

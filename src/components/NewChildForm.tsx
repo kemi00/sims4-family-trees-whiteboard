@@ -1,3 +1,5 @@
+import { babyDynastyKeys } from '../lib/dynastyJoin.ts';
+import { dynastyKey } from '../lib/generations.ts';
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { SimCard } from './SimCard.tsx';
 import { NEW_SIM_GENDERS } from '../lib/constants.ts';
@@ -60,8 +62,12 @@ export function NewChildForm({ household, members, home, hh, nodes, whenOf, pair
   const [age, setAge] = useState<string>(ADOPTED_AGES[0]);
   const [gender, setGender] = useState<string>(GENDER_NOT_KNOWN);
   const [askSur, setAskSur] = useState(false);
+  /** Of parents in two dynasties, which one the child joins: asked like the last name. */
+  const [dyn, setDyn] = useState<string | null>(null);
+  const [askDyn, setAskDyn] = useState(false);
   const firstRef = useRef<HTMLButtonElement>(null);
   const surRef = useRef<HTMLButtonElement>(null);
+  const dynRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     // A frame later: the menu is hidden while it measures where it fits.
     const f = requestAnimationFrame(() => firstRef.current?.focus());
@@ -82,6 +88,8 @@ export function NewChildForm({ household, members, home, hh, nodes, whenOf, pair
   const full = picked.length >= MAX_PARENTS;
   const surnames = childSurnames(pickedSims, members, hh);
   const chosenSur = surnames.length === 1 ? surnames[0]! : sur && surnames.includes(sur) ? sur : null;
+  const dynKeys = babyDynastyKeys(pickedSims);
+  const chosenDyn = dynKeys.length > 1 && dyn && dynKeys.includes(dyn) ? dyn : null;
   const adopters = arrives === 'adopted' && pickedSims.length > 0 && pickedSims.every((p) => !whyCantAdopt(p));
 
   const toggle = (sim: string) =>
@@ -105,10 +113,16 @@ export function NewChildForm({ household, members, home, hh, nodes, whenOf, pair
       surRef.current?.focus();
       return;
     }
+    if (dynKeys.length > 1 && !chosenDyn) {
+      setAskDyn(true);
+      dynRef.current?.focus();
+      return;
+    }
     onAdd({
       arrives,
       parents: picked,
       sur: chosenSur,
+      ...(chosenDyn ? { dynasty: chosenDyn } : {}),
       ...(arrives === 'adopted' ? { age, gender } : {}),
     });
   };
@@ -260,6 +274,40 @@ export function NewChildForm({ household, members, home, hh, nodes, whenOf, pair
         </>
       ) : (
         <p className="addmenu__note childform__sur">{surWhy()}</p>
+      )}
+      {/* Parents in two dynasties: which one the child joins, as the game asks at birth. */}
+      {dynKeys.length > 1 && (
+        <>
+          <span className="addmenu__label" id={`${id}-dyn`}>
+            Dynasty
+          </span>
+          <div className="pmenu__kinds addmenu__choices" role="radiogroup" aria-labelledby={`${id}-dyn`}>
+            {dynKeys.map((k, i) => {
+              const p = pickedSims.find((x) => dynastyKey(x) === k)!;
+              return (
+                <button
+                  key={k}
+                  ref={i === 0 ? dynRef : undefined}
+                  type="button"
+                  role="radio"
+                  aria-checked={chosenDyn === k}
+                  className="pmenu__kind"
+                  onClick={() => {
+                    setDyn(k);
+                    setAskDyn(false);
+                  }}
+                >
+                  {p.dynasty}
+                </button>
+              );
+            })}
+          </div>
+          {askDyn && !chosenDyn && (
+            <p className="childform__ask" role="alert">
+              Which dynasty will they join?
+            </p>
+          )}
+        </>
       )}
       <p className="addmenu__note">
         {arrives === 'born'

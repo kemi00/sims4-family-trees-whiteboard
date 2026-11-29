@@ -16,6 +16,7 @@ import { cardYearsText, deathWindows, simYears, unionDays, yearLabel } from '../
 import { boardMarkers } from '../lib/markers.ts';
 import { familyTreeOf, generationLayout, genRailShown, genRailWidth, type GenMode } from '../lib/generationView.ts';
 import { genTreeEdges, partnerVerts } from '../lib/genTreeLines.ts';
+import { babyDynasty, babyDynastyKeys, joinDescendants } from '../lib/dynastyJoin.ts';
 import { PARKED } from '../lib/parked.ts';
 import { cardPhoto, deletePhoto, loadPhotos, photoFromFile, photosForFile, photosFromFile, savePhoto } from '../lib/photos.ts';
 import type { WeekScope } from '../lib/weekTodo.ts';
@@ -443,6 +444,8 @@ export type InfantChoices = {
   homes: { gid: string; title: string; sub: string }[];
   surnames: { sur: string; sub: string }[];
   surFor: Record<string, string>;
+  /** When the parents are in two dynasties: which the baby joins (dynastyKey), as the game asks at birth. */
+  dynasties: { key: string; title: string; sub: string }[];
 };
 
 /** A bounding box [x0, y0, x1, y1] grown to take in Free lots boxes. */
@@ -2451,6 +2454,26 @@ export function useWhiteboard() {
     [edges, nodesCore],
   );
 
+  /**
+   * A head's descendants into their dynasty, the eldest down the line as
+   * heirs (joinDescendants), after the editor saved the head's own dynasty
+   * fields (`headPatch`, not on the board yet in this same step).
+   */
+  const joinDescendantsOf = useCallback(
+    (id: string, headPatch: Partial<SimNode>) => {
+      const dry = joinDescendants(nodesCore.map((n) => (n.id === id ? { ...n, ...headPatch } : n)), edges, id);
+      setNodesCore((ns) => joinDescendants(ns, edges, id).nodes.map(toCore));
+      const head = byid[id];
+      const said = [
+        dry.joined ? `${dry.joined === 1 ? '1 descendant joins' : `${dry.joined} descendants join`} the ${named(headPatch.dynasty ?? head?.dynasty ?? '')} dynasty` : '',
+        dry.heirs ? `${dry.heirs === 1 ? '1 heir' : `${dry.heirs} heirs`} down the line` : '',
+        dry.elsewhere ? `${dry.elsewhere === 1 ? '1 in another dynasty stays' : `${dry.elsewhere} in other dynasties stay`} there` : '',
+      ].filter(Boolean);
+      if (said.length) flashStatus(`${said.join(', ')}: a plan until a save has it.`);
+    },
+    [nodesCore, edges, byid, flashStatus],
+  );
+
   const updateNode = useCallback((id: string, patch: Partial<SimNode>) => {
     const prev = nodesCore.find((n) => n.id === id);
     // Anything packing reads, a name included, can move other cards: naming
@@ -2735,6 +2758,8 @@ export function useWhiteboard() {
       destGid: string,
       sur: string,
       how?: { arrives: 'born' | 'adopted'; age?: string; gender?: string },
+      /** Of two parents in different dynasties, the one the baby joins (dynastyKey); asked in the baby menu. */
+      dynasty?: string | null,
     ): string | null => {
       const ps = parentIds.map((id) => byid[id]);
       if (ps.some((p) => !p) || (!ps.length && !how)) return null;
@@ -2744,6 +2769,15 @@ export function useWhiteboard() {
       const host = parents.find((p) => p.gid === destGid) ?? a;
       if (!g && !host) return null;
       const adopted = how?.arrives === 'adopted';
+      // Their parent's dynasty, as a plan: the line's next heir when born first to its last (babyDynasty).
+      const dyn = parents.some((p) => p.species) ? {} : babyDynasty(parents, nodesCore, edges, { adopted, key: dynasty });
+      const dynNote = !dyn.dynasty
+        ? ''
+        : dyn.dynastyRole === 'heir'
+          ? ` Heir of the ${named(dyn.dynasty)} dynasty.`
+          : dyn.heirAfter
+            ? ` Heir after ${named(cardName(byid[dyn.heirAfter]!))} in the ${named(dyn.dynasty)} dynasty.`
+            : ` In the ${named(dyn.dynasty)} dynasty.`;
       const who = parents.map((p) => named(p.first || cardName(p))).join(' ＋ ');
       pushUndo(
         parents.length
@@ -2795,7 +2829,7 @@ export function useWhiteboard() {
         h: 0,
         added: true,
         ...(how ? { arrives: how.arrives } : {}),
-        ...(species ? { species, state: 'Pet', sur: '', pack: petPack(species) } : {}),
+        ...(species ? { species, state: 'Pet', sur: '', pack: petPack(species) } : dyn),
       };
       const size = measureCard(infant);
       const home = nodes.filter((n) => n.gid === dest.gid);
@@ -2873,7 +2907,7 @@ export function useWhiteboard() {
       if (adopted) {
         flashStatus(
           parents.length
-            ? `Planned: ${who} ${parents.length > 1 ? 'adopt' : 'adopts'} ${stage ? `${/^[aeiou]/.test(stage) ? 'an' : 'a'} ${stage}, ` : ''}${one}.${when}${room}`
+            ? `Planned: ${who} ${parents.length > 1 ? 'adopt' : 'adopts'} ${stage ? `${/^[aeiou]/.test(stage) ? 'an' : 'a'} ${stage}, ` : ''}${one}.${dynNote}${when}${room}`
             : `Planned: an adopted ${stage || 'child'}, ${one}, joins ${named(dest.hh)}, with no parents on the board.${room} Link their parents with Connect whenever you like.`,
         );
         return id;
@@ -2882,8 +2916,8 @@ export function useWhiteboard() {
         !parents.length
           ? `Planned a child in ${named(dest.hh)}: ${one}, not born yet, with no parents on the board.${room} Link their parents with Connect whenever you like.`
           : parentIds.length > 1
-            ? `Planned a child of ${who}: ${one}, not born yet.${when}${room} Give them a plan label in the editor.`
-            : `Planned a child of ${who}: ${one}, not born yet.${when}${room} Link another parent with Connect if there is one.`,
+            ? `Planned a child of ${who}: ${one}, not born yet.${dynNote}${when}${room} Give them a plan label in the editor.`
+            : `Planned a child of ${who}: ${one}, not born yet.${dynNote}${when}${room} Link another parent with Connect if there is one.`,
       );
       return id;
     },
@@ -2893,16 +2927,22 @@ export function useWhiteboard() {
   /** "A child" from a household's ＋: born or adopted, of the parents chosen (two, one or none). */
   const addChildToHousehold = useCallback(
     (gid: string, choice: ChildChoice): string | null =>
-      addPlannedBaby(choice.parents, gid, choice.sur, {
-        arrives: choice.arrives,
-        ...(choice.arrives === 'adopted' ? { age: choice.age, gender: choice.gender } : {}),
-      }),
+      addPlannedBaby(
+        choice.parents,
+        gid,
+        choice.sur,
+        {
+          arrives: choice.arrives,
+          ...(choice.arrives === 'adopted' ? { age: choice.age, gender: choice.gender } : {}),
+        },
+        choice.dynasty,
+      ),
     [addPlannedBaby],
   );
 
   const addInfantOfCouple = useCallback(
-    (pa: string, pb: string, destGid: string, sur: string, _rx: number, _ry: number) =>
-      addPlannedBaby([pa, pb], destGid, sur),
+    (pa: string, pb: string, destGid: string, sur: string, _rx: number, _ry: number, dynasty?: string | null) =>
+      addPlannedBaby([pa, pb], destGid, sur, undefined, dynasty),
     [addPlannedBaby],
   );
 
@@ -2949,7 +2989,8 @@ export function useWhiteboard() {
       // One household and one last name: nothing to ask. Parents with two
       // last names are always asked which the baby takes: the board can't
       // know, and it decides which family name goes on.
-      if (a.gid === b.gid && coupleSurnames(a, b).length < 2) {
+      // Parents in two dynasties are asked too: the game asks which one at birth.
+      if (a.gid === b.gid && coupleSurnames(a, b).length < 2 && babyDynastyKeys([a, b]).length < 2) {
         addInfantOfCouple(pa, pb, a.gid, babySurnames(a, b, a.gid)[0] ?? a.sur, rx, ry);
         return;
       }
@@ -2959,7 +3000,7 @@ export function useWhiteboard() {
   );
 
   const confirmInfantHouse = useCallback(
-    (gid: string, sur: string) => {
+    (gid: string, sur: string, dynasty?: string | null) => {
       if (!infantHouseMenu) return;
       addInfantOfCouple(
         infantHouseMenu.pa,
@@ -2968,6 +3009,7 @@ export function useWhiteboard() {
         sur,
         infantHouseMenu.rx,
         infantHouseMenu.ry,
+        dynasty,
       );
     },
     [infantHouseMenu, addInfantOfCouple],
@@ -2980,7 +3022,7 @@ export function useWhiteboard() {
    * when there is no last name to ask.
    */
   const infantHouseChoices = useMemo((): InfantChoices => {
-    const none: InfantChoices = { title: '', homes: [], surnames: [], surFor: {} };
+    const none: InfantChoices = { title: '', homes: [], surnames: [], surFor: {}, dynasties: [] };
     if (!infantHouseMenu) return none;
     const a = byid[infantHouseMenu.pa];
     const b = byid[infantHouseMenu.pb];
@@ -3002,7 +3044,16 @@ export function useWhiteboard() {
       };
     });
     const surFor = Object.fromEntries(homes.map((h) => [h.gid, babySurnames(a, b, h.gid)[0] ?? a.sur]));
-    return { title: `New baby of ${shortName(a)} ＋ ${shortName(b)}`, homes, surnames, surFor };
+    const keys = babyDynastyKeys(parents);
+    const dynasties =
+      keys.length < 2
+        ? []
+        : keys.map((key) => {
+            const p = parents.find((x) => dynastyKey(x) === key)!;
+            const role = p.dynastyRole ? DYNASTY_ROLES[p.dynastyRole].noun.toLocaleLowerCase() : '';
+            return { key, title: dynastyPhrase({ name: p.dynasty! }), sub: `Like ${shortName(p)}${role ? `, its ${role}` : ''}` };
+          });
+    return { title: `New baby of ${shortName(a)} ＋ ${shortName(b)}`, homes, surnames, surFor, dynasties };
   }, [infantHouseMenu, byid, babySurnames]);
 
   const handleConnectClick = useCallback(
@@ -5349,6 +5400,7 @@ export function useWhiteboard() {
     confirmConnect,
     fit,
     startView,
+    joinDescendantsOf,
     zoomToWorld,
     zoomAt,
     minZoom,

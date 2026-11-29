@@ -2985,9 +2985,11 @@ export function WhiteboardStage({ wb, svgRef, stageRef, tipsReady, onOpenSave, o
                 onPhoto: (file: File) => wb.setPhoto(editNode.id, file),
                 onRemovePhoto: () => wb.removePhoto(editNode.id),
               })}
-          onSave={({ genRoot, ...patch }) => {
+          onSave={({ genRoot, withDescendants, ...patch }) => {
             wb.pushUndo(`Edit ${named(cardName(editNode))}`);
             wb.updateNode(editNode.id, patch);
+            // Their descendants join their dynasty too: the same undo step.
+            if (withDescendants) wb.joinDescendantsOf(editNode.id, patch);
             if (genRoot) wb.setDynastyGenRoot(genRoot.key, genRoot.id, { undo: false });
             wb.setEditNodeId(null);
           }}

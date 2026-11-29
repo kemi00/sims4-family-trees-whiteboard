@@ -86,6 +86,7 @@ import { SimCard } from './SimCard.tsx';
 import { SearchSelect, type SearchGroup, type SearchOption } from './SearchSelect.tsx';
 import { pronounsLabel, theHousehold } from '../lib/utils.ts';
 import { heirAfterChoices, heirAfterHolder, successionLine, withSuccessionChoice, type LinePlace } from '../lib/succession.ts';
+import { joinDescendants } from '../lib/dynastyJoin.ts';
 import { simCardClass } from '../lib/simCard.ts';
 import type { BabyTry, DynastyRole, Edge, Group, PlannerCalendar, SaveGameInfo, SimMarker, SimNode, SimTitle, World } from '../types/whiteboard.ts';
 import { bornDayOf, calendarYear, dayWithYear, pairKey, parseYear, simYears, yearLabel, type DeathWindow } from '../lib/calendar.ts';
@@ -343,6 +344,8 @@ type Props = {
     dynastyId?: string;
     /** Heir once this sim is head (SimNode.heirAfter); undefined clears. */
     heirAfter: string | undefined;
+    /** Their descendants join the dynasty too, the eldest down the line as heirs (joinDescendants). */
+    withDescendants?: true;
     /** Count this dynasty's generations from another Gen 1 (null: the oldest known ancestor). */
     genRoot?: { key: string; id: string | null };
     /** A planned sim's role in the plan; undefined clears it. */
@@ -534,6 +537,8 @@ export function SimEditor({
   const [yearBornText, setYearBornText] = useState(n.yearBorn === undefined ? '' : yearLabel(n.yearBorn));
   const [yearDiedText, setYearDiedText] = useState(n.yearDied === undefined ? '' : yearLabel(n.yearDied));
   const [dynastyRole, setDynastyRole] = useState<DynastyRole | ''>(n.dynastyRole ?? '');
+  /** Their descendants join the dynasty with them on Save: one click, after a head is named. */
+  const [withKin, setWithKin] = useState(false);
   /** Heir after whom, for an heir planned generations ahead; '' for none. */
   const [heirAfter, setHeirAfter] = useState(n.heirAfter ?? '');
   /** In a dynasty as the game has it, not one the board planned them into. */
@@ -736,6 +741,19 @@ export function SimEditor({
   }, [names, nodes, n, target, dynastyRole]);
   /** "Scott dynasty (Travis’s line)": the picked one, for sentences. */
   const targetPhrase = target ? dynastyPhrase(previewNames.get(target.key) ?? { name: target.dynasty }) : '';
+  /**
+   * What "Also put their descendants in it" would do, as a head: how many
+   * join, how many stay in another dynasty, and the line it names (the
+   * eldest down the line). Nothing to offer for anyone but a head.
+   */
+  const kinPreview = useMemo(() => {
+    if (!target || dynastyRole !== 'head' || isPet) return null;
+    const me: SimNode = { ...n, dynasty: target.dynasty, dynastyId: target.dynastyId, dynastyRef: target.dynastyRef, dynastyRole: 'head', dynastyPlan: 'member' };
+    const r = joinDescendants(nodes.map((x) => (x.id === n.id ? me : x)), edges, n.id);
+    if (!r.joined && !r.heirs) return null;
+    const line = successionLine(r.nodes, target.key).filter((p) => p.place !== 'head').map((p) => r.nodes.find((x) => x.id === p.id)!);
+    return { joined: r.joined, elsewhere: r.elsewhere, heirs: r.heirs, line };
+  }, [target, dynastyRole, isPet, n, nodes, edges]);
   /** The other dynasties with the new dynasty's name: it is saved apart from them. */
   const newTwins = dynastyChoice === NEW_DYNASTY && target ? dynastiesNamed(nodes, target.dynasty) : [];
   const gen = generations.get(n.id);
@@ -906,6 +924,7 @@ export function SimEditor({
     breed !== (n.breed ?? '') ||
     Object.entries(dynastyPatch()).some(([k, v]) => (n as unknown as Record<string, unknown>)[k] !== v) ||
     (after || undefined) !== n.heirAfter ||
+    (withKin && !!kinPreview) ||
     genRootChanged;
 
   const save = () => {
@@ -936,6 +955,7 @@ export function SimEditor({
       dynastyRole: 'dynastyRole' in plan ? plan.dynastyRole : n.dynastyRole,
       ...plan,
       heirAfter: after || undefined,
+      ...(withKin && kinPreview ? { withDescendants: true as const } : {}),
       ...(isPet ? { species, breed: breed.trim() || undefined, pack: petPack(species) || n.pack } : {}),
       ...(gen && genRootChanged ? { genRoot: { key: gen.key, id: genRoot === AUTO_ROOT ? null : genRoot } } : {}),
     });
@@ -2246,6 +2266,11 @@ export function SimEditor({
                       setDynastyChoice(v);
                       setRenameOpen(false);
                       if (v === NEW_DYNASTY && q) setNewDynasty(titleCase(q));
+                      // A new dynasty starts with the sim who starts it as its head, as in the game.
+                      if (v === NEW_DYNASTY) {
+                        setDynastyRole('head');
+                        setHeirAfter('');
+                      }
                     }}
                     emptyText={(q) => `No dynasty on the board matches “${q}”.`}
                     describedBy="edDynastyHint"
@@ -2371,6 +2396,32 @@ export function SimEditor({
                     <div id="edDynastyHint" className={roleHolder?.dynastyPlan || afterHolder ? 'edhint edhint--warn' : 'edhint'}>
                       {dynastyHint()}
                     </div>
+                  )}
+                  {/* One click for the whole family below a head: on Save, with the rest. */}
+                  {kinPreview && (
+                    <>
+                      <label className="edcheck edkin">
+                        <input type="checkbox" checked={withKin} onChange={(e) => setWithKin(e.target.checked)} aria-describedby="edKinHint" />
+                        <span>
+                          {kinPreview.joined
+                            ? `Also put their ${kinPreview.joined === 1 ? 'descendant' : `${kinPreview.joined} descendants`} in the dynasty`
+                            : 'Name their heirs down the line'}
+                        </span>
+                      </label>
+                      <div id="edKinHint" className="edhint">
+                        {[
+                          kinPreview.line.length
+                            ? `The eldest down the line as heirs: ${kinPreview.line.map((x) => cardName(x)).join(', then ')}.`
+                            : '',
+                          kinPreview.elsewhere
+                            ? `${kinPreview.elsewhere === 1 ? 'One in another dynasty stays' : `${kinPreview.elsewhere} in other dynasties stay`} there, with their children.`
+                            : '',
+                          'All a plan until a save has it.',
+                        ]
+                          .filter(Boolean)
+                          .join(' ')}
+                      </div>
+                    </>
                   )}
                   {succession.length > 0 && (
                     <>
