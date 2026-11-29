@@ -1,6 +1,11 @@
 {
  "entries": [
   {
+   "sha": "8612534",
+   "date": "2026-11-29",
+   "text": "Naming a new heir or head no longer takes the one before out of the dynasty: they stay in it as a member."
+  },
+  {
    "sha": "afbd14c",
    "date": "2026-11-29",
    "text": "Dynasties take fewer clicks: a new dynasty's founder is its head, one tick puts their descendants in it with the eldest down the line as heirs, and new planned babies join their parent's dynasty, the first child of the line as next heir. Parents in two dynasties are asked which one."
