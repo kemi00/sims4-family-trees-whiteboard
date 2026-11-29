@@ -2,7 +2,7 @@ import { memo, type PointerEvent as ReactPointerEvent } from 'react';
 import type { Group, SimNode } from '../types/whiteboard.ts';
 import { rectsIntersect, type WorldRect } from '../lib/marquee.ts';
 import { nodesForGid, type NodeBuckets } from '../lib/nodeIndex.ts';
-import { HH_TAG_STACK_GAP } from '../lib/constants.ts';
+import { HH_TAG_INSET, HH_TAG_STACK_GAP } from '../lib/constants.ts';
 import { needsHome, sizeOfLimit } from '../lib/whereTheyLive.ts';
 import { planBadge, type PlanTally } from '../lib/householdPlan.ts';
 import { animalLaneDivider, householdChrome, tagPillWidth, UNHOUSED_MARK_W } from '../lib/tiles.ts';
@@ -143,6 +143,34 @@ export const GroupLayer = memo(function GroupLayer({
           return null;
         }
 
+        // The tag's row after Age up: ＋ (or Choose a home), the plan badge, then a ⚠ past the limit.
+        const chooseW = homeless ? tagPillWidth('Choose a home', 18) : 0;
+        const firstX = (homeless ? addX + chooseW : addX + addW) + HH_TAG_STACK_GAP;
+        const badge = !unhoused && labels && onOpenPlan ? planBadge(tallies?.get(g0.gid)) : null;
+        const badgeW = badge ? tagPillWidth(badge.text, 18) : 0;
+        const over = labels && onOpenLimit ? overLimit?.get(g0.gid) : undefined;
+        const overText = over !== undefined ? `⚠ ${sizeOfLimit(over, householdLimit)}` : '';
+        const overX = firstX + (badge ? badgeW + HH_TAG_STACK_GAP : 0);
+        // The household's money, last in the row: quiet, as it only tells.
+        const money_ = labels && !unhoused && !homeless ? funds?.get(g0.gid) : undefined;
+        const moneyText = money_ ? money(money_.amount) : '';
+        const moneyX = overX + (over !== undefined ? tagPillWidth(overText, 18) + HH_TAG_STACK_GAP : 0);
+        /** Where the row of buttons ends. */
+        const rowR = money_ ? moneyX + tagPillWidth(moneyText, 18) : moneyX - HH_TAG_STACK_GAP;
+        /**
+         * The box as drawn (user, Nov 29): round the cards with a margin, as
+         * round the tag, so its edge and tint show beside and under them (a
+         * lone sim's card filled it edge to edge, and read as hanging below
+         * the tag), and wide enough for the whole row of buttons. Only the
+         * drawing: packing and lines go by the box itself, so nothing moves.
+         */
+        const frame = {
+          l: boxL - HH_TAG_INSET,
+          t: boxT,
+          r: Math.max(boxR, rowR + HH_TAG_INSET) + HH_TAG_INSET,
+          b: boxB + HH_TAG_INSET,
+        };
+
         if (mode === 'frames') {
           const lane = animalLaneDivider(mem);
           return (
@@ -151,10 +179,10 @@ export const GroupLayer = memo(function GroupLayer({
                 // Where you were when the game saved: a glow in its colour.
                 <rect
                   className="hh-lastplayed"
-                  x={boxL - 6}
-                  y={boxT - 6}
-                  width={boxR - boxL + 12}
-                  height={boxB - boxT + 12}
+                  x={frame.l - 6}
+                  y={frame.t - 6}
+                  width={frame.r - frame.l + 12}
+                  height={frame.b - frame.t + 12}
                   rx={18}
                   fill="none"
                   stroke={g0.color}
@@ -165,10 +193,10 @@ export const GroupLayer = memo(function GroupLayer({
                 />
               )}
               <rect
-                x={boxL}
-                y={boxT}
-                width={boxR - boxL}
-                height={boxB - boxT}
+                x={frame.l}
+                y={frame.t}
+                width={frame.r - frame.l}
+                height={frame.b - frame.t}
                 rx={14}
                 // Needs a home: an amber dashed edge, as a ⚠ chip is amber, so the
                 // decision still to make shows from afar.
@@ -198,10 +226,10 @@ export const GroupLayer = memo(function GroupLayer({
               )}
               {selected && (
                 <rect
-                  x={boxL}
-                  y={boxT}
-                  width={boxR - boxL}
-                  height={boxB - boxT}
+                  x={frame.l}
+                  y={frame.t}
+                  width={frame.r - frame.l}
+                  height={frame.b - frame.t}
                   rx={14}
                   fill="none"
                   stroke="#ffffff"
@@ -215,18 +243,6 @@ export const GroupLayer = memo(function GroupLayer({
           );
         }
 
-        // The tag's row after Age up: ＋ (or Choose a home), the plan badge, then a ⚠ past the limit.
-        const chooseW = homeless ? tagPillWidth('Choose a home', 18) : 0;
-        const firstX = (homeless ? addX + chooseW : addX + addW) + HH_TAG_STACK_GAP;
-        const badge = !unhoused && labels && onOpenPlan ? planBadge(tallies?.get(g0.gid)) : null;
-        const badgeW = badge ? tagPillWidth(badge.text, 18) : 0;
-        const over = labels && onOpenLimit ? overLimit?.get(g0.gid) : undefined;
-        const overText = over !== undefined ? `⚠ ${sizeOfLimit(over, householdLimit)}` : '';
-        const overX = firstX + (badge ? badgeW + HH_TAG_STACK_GAP : 0);
-        // The household's money, last in the row: quiet, as it only tells.
-        const money_ = labels && !unhoused && !homeless ? funds?.get(g0.gid) : undefined;
-        const moneyText = money_ ? money(money_.amount) : '';
-        const moneyX = overX + (over !== undefined ? tagPillWidth(overText, 18) + HH_TAG_STACK_GAP : 0);
         const moneyTip = money_
           ? `${money_.shares.length > 1 ? togetherText(money_) : `${moneyText} in funds.`}\nFrom your save${fundsWhen ? `, ${fundsWhen}` : ''}.${onOpenPlan ? ' Click for the household’s plan.' : ''}`
           : '';

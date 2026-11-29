@@ -2119,6 +2119,13 @@ export function WhiteboardStage({ wb, svgRef, stageRef, tipsReady, onOpenSave, o
             onHouseholdDragStart={onHouseholdDragStart}
             onAgeUp={onAgeUp}
             lastPlayedGid={wb.saveGame?.lastPlayedGid}
+            // The row of buttons, for a box wide enough to hold it.
+            tallies={wb.planTally}
+            onOpenPlan={wb.setBriefGid}
+            overLimit={wb.overLimit}
+            householdLimit={wb.householdLimit}
+            onOpenLimit={onOpenLimit}
+            funds={wb.show.funds ? wb.funds : undefined}
           />
           <EdgeLayer
             blood={mountedEdges.blood}
