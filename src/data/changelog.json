@@ -1,6 +1,11 @@
 {
  "entries": [
   {
+   "sha": "a736c7c",
+   "date": "2026-11-30",
+   "text": "A highlight\u2019s list now has Copy list at its foot. It copies everyone in the list as text, a line each with what their card says, under their world (or generation), in the order you picked, ready to paste into your notes. The board says \u201cCopied list to clipboard\u201d."
+  },
+  {
    "sha": "f7386aa",
    "date": "2026-11-29",
    "text": "Switching between By household and By generation in View now keeps the sims you were looking at where they were on screen, so the view no longer lands on an empty part of the board. The same goes for changing what Gen 1 is."
