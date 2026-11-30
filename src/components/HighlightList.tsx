@@ -46,6 +46,7 @@ export function HighlightList({ wb, of, onPick, onChange, onShowAll, onClose, st
   const common = {
     onHover: wb.setBriefHover,
     onClose,
+    flash: wb.flashStatus,
     dynasties: wb.dynastyNames,
     risks: wb.dynastyRisks,
     ...(startFolded ? { startFolded } : {}),

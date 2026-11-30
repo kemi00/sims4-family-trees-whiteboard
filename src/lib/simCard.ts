@@ -111,6 +111,17 @@ export function simCardLines(p: SimNode, o: SimCardOptions): SimCardLines {
   };
 }
 
+/**
+ * A sim card as one line of text, for a list copied to paste elsewhere: the
+ * card's own words in its order, "👑 Marilla Cuthbert – Elder · Green Gables
+ * · Cuthbert dynasty · at risk".
+ */
+export function simCardText(p: SimNode, o: SimCardOptions): string {
+  const { mark, name, meta, flags } = simCardLines(p, o);
+  const rest = [meta, ...flags.map((f) => f.text)].filter(Boolean).join(' · ');
+  return `${mark ? `${mark} ` : ''}${name}${rest ? ` – ${rest}` : ''}`;
+}
+
 /** A card's button class: a sim who passed away fades, as on the board; `on` is a menu's keyboard pick. */
 export function simCardClass(p: SimNode, on = false): string {
   return ['simcard', p.state === DECEASED_STATE ? 'simcard--passed' : '', on ? 'simcard--on' : ''].filter(Boolean).join(' ');

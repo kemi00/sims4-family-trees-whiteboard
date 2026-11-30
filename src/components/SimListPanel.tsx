@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Copy } from '../icons.ts';
+import { copyText } from '../lib/clipboard.ts';
 import type { DynastyRisk } from '../lib/dynastyMenu.ts';
 import type { DynastyName } from '../lib/generations.ts';
 import { worldIconUrl } from '../lib/places.ts';
 import { cardName } from '../lib/plan.ts';
-import { simCardClass } from '../lib/simCard.ts';
+import { simCardClass, simCardText } from '../lib/simCard.ts';
 import type { SimList, SimListGroup, SimListRow, SimListWorld } from '../lib/simList.ts';
 import { fold } from '../lib/utils.ts';
 import { BarPanel } from './BarPanel.tsx';
@@ -41,6 +43,8 @@ type Props = {
   /** A card pointed at: it is singled out on the board while it is. */
   onHover: (ids: Set<string> | null) => void;
   onClose: () => void;
+  /** A short message on the board's status pill: "Copied list to clipboard". */
+  flash: (msg: string) => void;
 };
 
 /** A world shows this many cards, with Show more for the rest, as Possible partners does. */
@@ -76,6 +80,7 @@ export function SimListPanel({
   onPick,
   onHover,
   onClose,
+  flash,
 }: Props) {
   const [sort, setSort] = useState<Sort>(groups ? 'group' : 'world');
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
@@ -98,6 +103,27 @@ export function SimListPanel({
   const none = order === 'world' ? worlds.length === 0 : order === 'group' ? !gens.some((g) => g.rows.length) : az.length === 0;
   // A short list needs no search: the names are all in view.
   const findable = list.count > FIND_FROM;
+  const hiddenNote = `${list.hidden} more ${list.hidden === 1 ? 'is' : 'are'} hidden by Filters, so not listed.`;
+
+  /**
+   * The list as text to paste anywhere: its title, then everyone it lists
+   * (folded or not) in the order picked, a line each in the card's own
+   * words, under their world or generation with how many.
+   */
+  const copyList = () => {
+    const line = (r: SimListRow, world = false) => `- ${simCardText(r.sim, { what: r.what, dynasties, risks, world, noDynasty, brief })}`;
+    const block = (head: string, rows: SimListRow[]) => [`${head} (${rows.length})`, ...rows.map((r) => line(r))].join('\n');
+    const body =
+      order === 'group'
+        ? gens.map((g) => (g.me ? g.label : block(g.label, g.rows)))
+        : order === 'world'
+          ? worlds.map((w) => block(w.world, w.rows))
+          : [az.map((r) => line(r, !brief)).join('\n')];
+    const head = q ? `${title}, names with “${query.trim()}”` : title;
+    const text = [head, ...body, ...(list.hidden > 0 ? [hiddenNote] : [])].join('\n\n');
+    // Copied in the click itself: browsers allow it only then.
+    void copyText(`${text}\n`).then((ok) => flash(ok ? 'Copied list to clipboard' : 'Couldn’t copy the list: the browser didn’t allow it'));
+  };
 
   const card = (r: SimListRow, world = false) => (
     <li key={r.sim.id}>
@@ -211,10 +237,8 @@ export function SimListPanel({
       ) : (
         <ul className="simcards slist__az">{az.map((r) => card(r, !brief))}</ul>
       )}
-      {list.hidden > 0 && (
-        <p className="slist__hidden">{`${list.hidden} more ${list.hidden === 1 ? 'is' : 'are'} hidden by Filters, so not listed.`}</p>
-      )}
-      {(footer || list.count > 1) && (
+      {list.hidden > 0 && <p className="slist__hidden">{hiddenNote}</p>}
+      {(footer || list.count > 0) && (
         <div className="slist__foot">
           {footer}
           {list.count > 1 && (
@@ -238,6 +262,12 @@ export function SimListPanel({
                 A to Z
               </button>
             </div>
+          )}
+          {list.count > 0 && !none && (
+            <button type="button" className="slist__copy" title="Copy the sims in this list as text, in this order, to paste anywhere" onClick={copyList}>
+              <Copy size={13} aria-hidden="true" />
+              <span>Copy list</span>
+            </button>
           )}
         </div>
       )}
