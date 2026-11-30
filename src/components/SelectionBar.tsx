@@ -1,9 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { CloseButton } from './CloseButton.tsx';
 import { commonWorld } from '../lib/householdMove.ts';
 import { cardName } from '../lib/plan.ts';
 import type { LotCatalog } from '../lib/places.ts';
-import { Trash } from '../icons.ts';
+import { Tag, Trash } from '../icons.ts';
 import type { Group, SimNode, World } from '../types/whiteboard.ts';
 import { HouseholdMoveForm } from './HouseholdMoveForm.tsx';
 
@@ -24,6 +24,8 @@ type Props = {
   onPlan?: () => void;
   /** Take the picked sims off the board (also the Delete key). */
   onDelete?: () => void;
+  /** The label picker for the picked sims (BulkLabels), shown under the bar; unset when no sim can take a label. */
+  labels?: (onClose: () => void) => ReactNode;
 };
 
 const NAMES_SHOWN = 3;
@@ -56,12 +58,17 @@ export function SelectionBar({
   onClear,
   onPlan,
   onDelete,
+  labels,
 }: Props) {
-  const [open, setOpen] = useState(false);
+  /** The one form open under the bar: the move, or the labels. */
+  const [form, setForm] = useState<null | 'move' | 'labels'>(null);
+  const open = form === 'move';
+  const setOpen = (on: boolean | ((was: boolean) => boolean)) => setForm((f) => ((typeof on === 'function' ? on(f === 'move') : on) ? 'move' : f === 'move' ? null : f));
   const count = sims.length;
   const key = sims.map((n) => n.id).join(',');
-  // A different pick starts with the form closed.
-  useEffect(() => setOpen(false), [key]);
+  // A different pick starts with the forms closed; labelling keeps its picker
+  // open, as the same sims stay picked.
+  useEffect(() => setForm((f) => (f === 'labels' ? f : null)), [key]);
   if (!count) return null;
 
   const gids = new Set(sims.map((n) => n.gid));
@@ -96,6 +103,18 @@ export function SelectionBar({
         {onPlan && (
           <button type="button" className="selbar__alt" onClick={onPlan}>
             See its plan
+          </button>
+        )}
+        {labels && (
+          <button
+            type="button"
+            className="selbar__alt selbar__label"
+            aria-expanded={form === 'labels'}
+            aria-controls="selLabels"
+            onClick={() => setForm((f) => (f === 'labels' ? null : 'labels'))}
+          >
+            <Tag aria-hidden="true" />
+            <span>Label</span>
           </button>
         )}
         <button
@@ -140,7 +159,12 @@ export function SelectionBar({
           />
         </div>
       )}
-      {!open && !households && (
+      {form === 'labels' && labels && (
+        <div id="selLabels" className="selbar__form selbar__labels">
+          {labels(() => setForm(null))}
+        </div>
+      )}
+      {!form && !households && (
         <p className="selbar__tip">
           {selectMode ? 'Click' : 'Shift-click'} a sim to add or remove them.
           Drag the selected cards to move them.

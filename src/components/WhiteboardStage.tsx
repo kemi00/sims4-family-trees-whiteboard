@@ -112,6 +112,7 @@ import { isOngoingCouple, isUnionEdge, nextStepLabel, nextSteps, storiesByPair, 
 import { Legend } from './Legend.tsx';
 import { keyMarks } from '../lib/keyMarks.ts';
 import { markerCounts, markersInUse } from '../lib/markers.ts';
+import { BulkLabels } from './BulkLabels.tsx';
 import { StoryTabs } from './PanelTabs.tsx';
 import { LinkSelectionChip } from './LinkSelectionChip.tsx';
 import { Minimap } from './Minimap.tsx';
@@ -2506,6 +2507,13 @@ export function WhiteboardStage({ wb, svgRef, stageRef, tipsReady, onOpenSave, o
       {selectedSims.length > 0 && wb.multiSel && (
         <SelectionBar
           sims={selectedSims}
+          {...(selectedSims.some((n) => !isPet(n))
+            ? {
+                labels: (onClose: () => void) => (
+                  <BulkLabels wb={wb} sims={selectedSims} title={(n) => (n === 1 ? 'Label this sim' : `Label ${n} sims`)} onClose={onClose} />
+                ),
+              }
+            : {})}
           households={wb.multiSel.kind === 'households' ? wb.multiSel.gids.length : undefined}
           selectMode={wb.selectMode}
           worlds={wb.worlds}
@@ -2987,6 +2995,7 @@ export function WhiteboardStage({ wb, svgRef, stageRef, tipsReady, onOpenSave, o
           onLayout={positionEditor}
           markerDefs={wb.markers}
           markerCounts={labelCounts}
+          onEditLabels={() => wb.setLabelsOpen('other')}
           onSetMarkers={wb.setMarkers}
           crestOf={(key) => wb.saveGame?.dynastyStanding?.[key]?.crest}
           onDeclareParent={wb.setDeclaredParent}

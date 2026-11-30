@@ -378,6 +378,8 @@ type Props = {
   markerDefs: readonly SimMarker[];
   /** How many sims carry each label, for the suggestions (markerCounts). */
   markerCounts: ReadonlyMap<string, number>;
+  /** Opens the Labels panel: rename a label, change its symbol, remove it. */
+  onEditLabels: () => void;
   onSetMarkers: (next: SimMarker[], undoLabel: string) => void;
   onMove: (world: string, houseGid: string, newName: string) => void;
   /** Move this sim's whole household to another world (moveHouseholdToWorld). */
@@ -473,6 +475,7 @@ export function SimEditor({
   calendar = null,
   markerDefs,
   markerCounts,
+  onEditLabels,
   onSetMarkers,
   onDeclareParent,
   crestOf,
@@ -538,6 +541,16 @@ export function SimEditor({
   const [bioOpen, setBioOpen] = useState(false);
   const [titles, setTitles] = useState<SimTitle[]>(n.titles ?? []);
   const [markerIds, setMarkerIds] = useState<string[]>(n.markers ?? []);
+  // Labels changed elsewhere while this is open (many sims labelled, two labels merged)
+  // come in, unless you changed this sim's here: Save would put the old ones back.
+  const markersKey = (n.markers ?? []).join(',');
+  const markersWere = useRef(markersKey);
+  useEffect(() => {
+    const was = markersWere.current;
+    markersWere.current = markersKey;
+    if (was === markersKey) return;
+    setMarkerIds((cur) => (cur.join(',') === was ? (markersKey ? markersKey.split(',') : []) : cur));
+  }, [markersKey]);
   const [deathCause, setDeathCause] = useState(n.deathCause ?? '');
   /** How they died opened to write in, over the game's cause. */
   const [causeOpen, setCauseOpen] = useState(false);
@@ -946,7 +959,7 @@ export function SimEditor({
       nick: nick.trim() || undefined,
       bio: bio.trim() || undefined,
       titles: titles.length ? titles : undefined,
-      markers: markerIds.length ? markerIds : undefined,
+      markers: markerIds.some((id) => markerDefs.some((d) => d.id === id)) ? markerIds.filter((id) => markerDefs.some((d) => d.id === id)) : undefined,
       deathCause: deathCause.trim() || undefined,
       yearBorn: yearBornTyped ?? undefined,
       yearDied: yearDiedTyped ?? undefined,
@@ -1926,7 +1939,7 @@ export function SimEditor({
               }}
             />
           )}
-          {!isPet && !PARKED.markers && <SimMarkers defs={markerDefs} counts={markerCounts} picked={markerIds} onPick={setMarkerIds} onDefs={onSetMarkers} />}
+          {!isPet && !PARKED.markers && <SimMarkers defs={markerDefs} counts={markerCounts} picked={markerIds} onPick={setMarkerIds} onDefs={onSetMarkers} onEdit={onEditLabels} />}
           {!isPet &&
             (bio || bioOpen ? (
               <>

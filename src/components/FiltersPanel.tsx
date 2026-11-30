@@ -146,6 +146,7 @@ export function FiltersPanel({ wb, backToList }: { wb: WhiteboardApi; backToList
             wb.setHiAges(new Set());
             wb.setHiSingle(false);
           }}
+          onEditLabels={() => wb.setLabelsOpen('highlight')}
         />
       </BarPanel>
     );

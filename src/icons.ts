@@ -59,6 +59,7 @@ export { Sparkle } from '@phosphor-icons/react/Sparkle';
 export { Star } from '@phosphor-icons/react/Star';
 export { SuitcaseRolling } from '@phosphor-icons/react/SuitcaseRolling';
 export { ThreadsLogo } from '@phosphor-icons/react/ThreadsLogo';
+export { Tag } from '@phosphor-icons/react/Tag';
 export { Trash } from '@phosphor-icons/react/Trash';
 export { TreeStructure } from '@phosphor-icons/react/TreeStructure';
 export { UploadSimple } from '@phosphor-icons/react/UploadSimple';

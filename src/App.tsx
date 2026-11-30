@@ -19,6 +19,8 @@ import { DynastiesPanel } from './components/DynastiesPanel.tsx';
 import { ROYALTY_AND_LEGACY } from './lib/packs.ts';
 import { FiltersPanel } from './components/FiltersPanel.tsx';
 import { ViewPanel } from './components/ViewPanel.tsx';
+import { LabelsPanel } from './components/LabelsPanel.tsx';
+import { markerCounts } from './lib/markers.ts';
 import { HighlightList, type ListOf } from './components/HighlightList.tsx';
 import { highlightActive } from './lib/highlight.ts';
 import { successionForecast } from './lib/forecast.ts';
@@ -191,8 +193,11 @@ export default function App() {
     log: wb.logOpen,
     filters: wb.filtersOpen || wb.gamesOpen || wb.playOpen || wb.agesOpen,
     view: wb.viewOpen,
+    labels: !!wb.labelsOpen,
   };
   const barWas = useRef(barOpen);
+  // How many sims carry each label, for the Labels panel.
+  const labelCounts = useMemo(() => markerCounts(wb.nodes), [wb.nodes]);
   const closeBar = useCallback(
     (keep?: keyof typeof barOpen) => {
       if (keep !== 'list') setListOf(null);
@@ -208,6 +213,7 @@ export default function App() {
         wb.setAgesOpen(false);
       }
       if (keep !== 'view') wb.setViewOpen(false);
+      if (keep !== 'labels') wb.setLabelsOpen(null);
     },
     [wb],
   );
@@ -544,6 +550,24 @@ export default function App() {
           onPoster={householdPosterOf}
         />
         {poster && <PosterDialog model={poster} onClose={() => setPoster(null)} />}
+        {barOpen.labels && (
+          <LabelsPanel
+            defs={wb.markers}
+            counts={labelCounts}
+            onDefs={wb.setMarkers}
+            onMerge={(from, into) => wb.mergeMarkers(from.id, into.id, `Merge the label ${from.label} into ${into.label}`)}
+            flash={wb.flashStatus}
+            {...(wb.labelsOpen === 'highlight'
+              ? {
+                  back: () => {
+                    wb.setLabelsOpen(null);
+                    wb.setAgesOpen(true);
+                  },
+                }
+              : {})}
+            onClose={() => wb.setLabelsOpen(null)}
+          />
+        )}
         {barOpen.view && (
           <ViewPanel
             wb={wb}

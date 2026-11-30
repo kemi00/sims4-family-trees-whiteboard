@@ -1411,8 +1411,10 @@ svg{width:100%;height:100%;display:block;touch-action:none}
 .editor .edtip:hover,.editor .edtip[aria-expanded=true]{background:#eef1f4;color:#1b6cd6}
 /* Their age, said once as a when, under the life stage. */
 .editor .edwhen{margin:6px 2px 0;font-size:11px;line-height:1.4;color:var(--ink-2)}
-.editor .edlink,.slist .edlink{flex:none;padding:0;border:none;background:none;color:#1b6cd6;font-size:11px;font-weight:600;text-decoration:underline;text-underline-offset:2px}
-.editor .edlink:hover,.slist .edlink:hover{background:none;color:#155bb8}
+.editor .edlink,.slist .edlink,.hlrow .edlink{flex:none;padding:0;border:none;background:none;color:#1b6cd6;font-size:11px;font-weight:600;text-decoration:underline;text-underline-offset:2px}
+.editor .edlink:hover,.slist .edlink:hover,.hlrow .edlink:hover{background:none;color:#155bb8}
+/* Highlight's Labels row: its chips, then Edit labels under them. */
+.hlrow__body{display:flex;flex-direction:column;align-items:flex-start;gap:8px;min-width:0}
 .editor .edlink--more,.slist .edlink--more{margin:6px 2px 0}
 .editor .edlink.edlink--quiet{color:var(--ink-2)}
 .editor .edlink.edlink--quiet:hover{color:var(--ink)}
@@ -1505,6 +1507,8 @@ svg{width:100%;height:100%;display:block;touch-action:none}
 .selbar__go:hover{background:var(--accent-strong)}
 .selbar__alt{flex:0 0 auto;height:28px;padding:0 11px;border:1px solid var(--rule);border-radius:var(--r-control);background:#fff;color:var(--accent);font:inherit;font-weight:600;cursor:pointer;white-space:nowrap}
 .selbar__alt:hover{background:var(--accent-soft)}
+.selbar__label{display:inline-flex;align-items:center;gap:5px}
+.selbar__label svg{width:14px;height:14px}
 .selbar__alt:focus-visible{outline:none;box-shadow:0 0 0 3px var(--accent-ring)}
 .selbar__go[aria-expanded=true]{background:#fff;color:var(--accent);border-color:#9bb4d6}
 .selbar__del{flex:0 0 auto;display:inline-flex;align-items:center;gap:4px;height:28px;padding:0 9px;border:1px solid transparent;border-radius:var(--r-control);background:var(--danger-soft);color:var(--danger);font:inherit;font-weight:600;cursor:pointer;white-space:nowrap}
@@ -1514,6 +1518,8 @@ svg{width:100%;height:100%;display:block;touch-action:none}
 .selbar__go:focus-visible{outline:none;box-shadow:0 0 0 3px var(--accent-ring)}
 .selbar__tip{margin:4px 0 0;font-size:10.5px;color:var(--ink-2)}
 .selbar__form{margin-top:8px;padding:8px;border:1px solid #dbe6f5;border-radius:8px;background:#f7fafe}
+/* The labels' picker is a card of its own, so no box around it. */
+.selbar__form.selbar__labels{padding:0;border:0;background:none}
 /* The title bar: the sim's name, then Story, ⋮ and ✕ on one centre line,
    like every panel's head. The ✕ sits 4px from the corner, as before; the
    name boxes below take the full width. A long name wraps, never cut. */
@@ -1876,6 +1882,10 @@ svg{width:100%;height:100%;display:block;touch-action:none}
 /* Copy list: the list as text, at the foot's far end, as quiet as the order. */
 .slist .slist__copy{display:inline-flex;align-items:center;gap:4px;margin-left:auto;padding:3px 8px;border:none;border-radius:6px;background:transparent;color:var(--ink-2);font-size:11px;font-weight:600;white-space:nowrap}
 .slist .slist__copy:hover{background:var(--hover);color:var(--ink)}
+/* Label all and Copy list together at the foot's far end; Label all's picker over the whole foot. */
+.slist__acts{display:inline-flex;align-items:center;gap:2px;margin-left:auto}
+.slist .slist__acts .slist__copy{margin-left:0}
+.slist__labels{flex:1 1 100%;min-width:0}
 /* On a touch screen the foot's choices and Copy list are a finger tall, as the board's other small buttons are; the foot's own padding gives way so it hardly grows. */
 @media (pointer:coarse){.slist .slist__sortopt,.slist .slist__copy,.slist__check{min-height:40px}.slist__foot{padding-block:2px 4px}}
 .slist__check{display:inline-flex;align-items:center;gap:6px;color:var(--ink-2);font-weight:600;cursor:pointer;white-space:nowrap}
@@ -2450,27 +2460,67 @@ button.sheet-grab.sheet-grab.sheet-grab:focus-visible{outline:none;box-shadow:0 
 .editor .edmarkers__optname{flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
 .editor .edmarkers__count{flex:none;font-size:11px;color:var(--ink-3);font-variant-numeric:tabular-nums;white-space:nowrap}
 .editor .edmarkers__note{padding:5px 8px 3px;font-size:11px;color:var(--ink-3)}
-.editor .edmarkers__new,.editor .edmarkers__edit{display:flex;flex-direction:column;gap:6px;margin-top:6px;padding-top:8px;border-top:1px solid var(--line)}
+.editor .edmarkers__new{display:flex;flex-direction:column;gap:6px;margin-top:6px;padding-top:8px;border-top:1px solid var(--line)}
 .editor label.edmarkers__field{display:flex;flex-direction:column;gap:2px;margin:0}
 .editor label.edmarkers__field>span{font-size:10px;color:#667;text-transform:uppercase;letter-spacing:.3px}
-.editor .edmarkers__symbols{display:flex;flex-wrap:wrap;gap:4px}
-.editor .edmarkers__symbols button{width:28px;height:28px;padding:0;border:1px solid var(--line);border-radius:6px;background:#fff;font-size:15px;line-height:1}
-.editor .edmarkers__symbols button:hover{background:var(--hover)}
-.editor .edmarkers__symbols button[aria-checked=true]{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-ring)}
-.editor .edmarkers__list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
-.editor .edmarkers__list li{display:flex;flex-direction:column;gap:4px}
-.editor .edmarkers__row{display:flex;align-items:center;gap:6px}
-.editor .edmarkers__row input{flex:1;min-width:0}
-.editor button.edmarkers__bin{display:inline-flex;align-items:center;justify-content:center;flex:none;width:28px;height:28px;padding:0;border:0;border-radius:5px;background:transparent;color:var(--ink-3)}
-.editor button.edmarkers__bin svg{width:14px;height:14px}
-.editor button.edmarkers__bin:hover{background:var(--danger-soft);color:var(--danger)}
 .editor .edmarkers__actions{display:flex;justify-content:flex-end;gap:6px}
 .editor button.edmarkers__done{padding:6px 12px;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--ink-2);font-size:12px;font-weight:600}
 .editor button.edmarkers__done:hover{background:var(--hover)}
 .editor button.edmarkers__add{padding:6px 12px;border:1px solid var(--chip-line);border-radius:6px;background:var(--chip);color:var(--accent-strong);font-size:12px;font-weight:600}
 .editor button.edmarkers__add:hover:not(:disabled){background:var(--hover)}
 .editor button.edmarkers__add:disabled{opacity:.45;cursor:default}
-@media (pointer:coarse){.editor .edmarkers__symbols button{width:36px;height:36px}.editor .edmarkers__chip{min-height:36px}.editor button.edmarkers__x{width:30px;height:30px}.editor .edmarkers__opt{min-height:40px}.editor button.edmarkers__bin{width:36px;height:36px}.editor button.edmarkers__done,.editor button.edmarkers__add{min-height:40px}}
+@media (pointer:coarse){.editor .edmarkers__chip{min-height:36px}.editor button.edmarkers__x{width:30px;height:30px}.editor .edmarkers__opt{min-height:40px}.editor button.edmarkers__done,.editor button.edmarkers__add{min-height:40px}}
+
+/* A label's sixteen symbols, two rows of eight, each in its colour. */
+span.labelsyms{display:grid;grid-template-columns:repeat(8,28px);gap:5px}
+span.labelsyms button{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;padding:0;border:1px solid var(--line);border-radius:7px;background:#fff;font-size:15px;line-height:1;cursor:pointer}
+span.labelsyms button:hover{background:var(--hover)}
+span.labelsyms button[aria-checked=true]{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-ring)}
+@media (pointer:coarse){span.labelsyms{grid-template-columns:repeat(8,36px);gap:4px}span.labelsyms button{width:36px;height:36px}}
+
+/* Labelling many sims: a card of labels, each with a box for all, some or none. */
+.lpick{display:flex;flex-direction:column;gap:6px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink);font-size:12px;text-align:left}
+.lpick__head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.lpick__title{font-size:13px;font-weight:700;color:var(--ink)}
+.lpick__note{margin:0;font-size:11px;line-height:1.4;color:var(--ink-3)}
+.lpick input.lpick__find{width:100%;box-sizing:border-box;height:32px;padding:0 10px;border:1px solid var(--line);border-radius:7px;font:inherit;font-size:12px;color:var(--ink);background:#fff}
+.lpick__list{display:flex;flex-direction:column;margin:0;padding:0;list-style:none}
+.lpick button.lpick__row{display:flex;align-items:center;gap:8px;width:100%;min-height:30px;padding:4px 6px;border:0;border-radius:6px;background:transparent;color:var(--ink);font:inherit;font-size:12px;font-weight:500;text-align:left;cursor:pointer}
+.lpick button.lpick__row:hover{background:var(--hover)}
+.lpick button.lpick__row--new{color:var(--ink-2);border-top:1px solid var(--line);border-radius:0 0 6px 6px;margin-top:2px}
+.lpick button.lpick__row--new svg{flex:none;width:13px;height:13px}
+.lpick__box{display:inline-flex;align-items:center;justify-content:center;flex:none;width:16px;height:16px;border:1.5px solid var(--ink-3);border-radius:4px;font-size:11px;font-weight:700;line-height:1;color:#fff}
+.lpick__row[aria-checked=true] .lpick__box,.lpick__row[aria-checked=mixed] .lpick__box{border-color:var(--accent);background:var(--accent)}
+.lpick__mark{flex:none;font-size:14px;line-height:1}
+.lpick__name{flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
+.lpick__n{flex:none;font-size:11px;color:var(--ink-3);font-variant-numeric:tabular-nums;white-space:nowrap}
+.lpick__new{display:flex;flex-direction:column;gap:8px}
+.lpick label.lpick__field{display:flex;flex-direction:column;gap:3px;margin:0}
+.lpick label.lpick__field>span{font-size:10px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--ink-3)}
+.lpick__field input{height:32px;padding:0 10px;border:1px solid var(--line);border-radius:7px;font:inherit;font-size:12px}
+.lpick__actions,.labelsp__actions{display:flex;justify-content:flex-end;gap:6px}
+button.lpick__btn{height:30px;padding:0 12px;border:1px solid var(--line);border-radius:7px;background:#fff;color:var(--ink-2);font:inherit;font-size:12px;font-weight:600;cursor:pointer}
+button.lpick__btn:hover{background:var(--hover)}
+button.lpick__btn--go{border-color:var(--chip-line);background:var(--chip);color:var(--accent-strong)}
+button.lpick__btn:disabled{opacity:.45;cursor:default}
+@media (pointer:coarse){.lpick button.lpick__row{min-height:40px}.lpick input.lpick__find,.lpick__field input{height:40px}button.lpick__btn{height:40px}}
+
+/* The Labels panel: a row a label, its symbol to change, its name to edit, how many, the bin. */
+.labelsp__empty{margin:8px 2px;font-size:12px;line-height:1.5;color:var(--ink-2)}
+.labelsp__list{display:flex;flex-direction:column;gap:4px;margin:0;padding:0;list-style:none}
+.labelsp__item{display:flex;flex-direction:column;gap:8px;padding:6px;border:1px solid transparent;border-radius:10px}
+.labelsp__item--open{border-color:var(--chip-line);background:#fff}
+.labelsp__row{display:flex;align-items:center;gap:8px}
+button.labelsp__sym{display:inline-flex;align-items:center;justify-content:center;flex:none;width:30px;height:30px;padding:0;border:1px solid var(--line);border-radius:7px;background:#fff;font-size:15px;line-height:1;cursor:pointer}
+button.labelsp__sym:hover,button.labelsp__sym[aria-expanded=true]{border-color:var(--accent)}
+input.labelsp__name{flex:1 1 auto;min-width:0;height:30px;padding:0 8px;border:1px solid var(--line);border-radius:7px;background:#fff;font:inherit;font-size:13px;font-weight:600;color:var(--ink)}
+.labelsp__n{flex:none;font-size:11px;color:var(--ink-3);font-variant-numeric:tabular-nums;white-space:nowrap}
+button.labelsp__bin{display:inline-flex;align-items:center;justify-content:center;flex:none;width:30px;height:30px;padding:0;border:0;border-radius:6px;background:transparent;color:var(--ink-3);cursor:pointer}
+button.labelsp__bin svg{width:15px;height:15px}
+button.labelsp__bin:hover{background:var(--danger-soft);color:var(--danger)}
+.labelsp__clash{display:flex;flex-direction:column;gap:8px;padding:8px 10px;border-radius:8px;background:var(--recess)}
+.labelsp__clash p{margin:0;font-size:12px;line-height:1.45;color:var(--ink)}
+@media (pointer:coarse){button.labelsp__sym,button.labelsp__bin{width:40px;height:40px}input.labelsp__name{height:40px}}
 .editor .edlinks__declare{flex:none;padding:3px 8px;border:1px solid var(--line);border-radius:999px;background:#fff;color:var(--ink-2);font-size:11px;font-weight:600;cursor:pointer}
 .editor .edlinks__declare:hover{background:var(--hover)}
 .editor .edlinks__declare[aria-pressed=true]{border-color:var(--accent);background:var(--chip);color:var(--accent-strong)}

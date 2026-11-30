@@ -1,29 +1,8 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
-import { Plus, Trash, X } from '../icons.ts';
+import { Plus, X } from '../icons.ts';
 import { MARKER_SYMBOLS, freeMarkerSymbol, markerColor, markerSuggestions, newMarkerId } from '../lib/markers.ts';
+import { LabelSymbols } from './LabelSymbols.tsx';
 import type { SimMarker } from '../types/whiteboard.ts';
-
-/** The symbol picker: one symbol of MARKER_SYMBOLS, as a row of buttons. */
-function SymbolPicker({ value, onChange, label }: { value: string; onChange: (mark: string) => void; label: string }) {
-  return (
-    <span className="edmarkers__symbols" role="radiogroup" aria-label={label}>
-      {MARKER_SYMBOLS.map((s) => (
-        <button
-          key={s.mark}
-          type="button"
-          role="radio"
-          aria-checked={value === s.mark}
-          aria-label={s.name}
-          title={s.name}
-          style={{ color: s.color }}
-          onClick={() => onChange(s.mark)}
-        >
-          {s.mark}
-        </button>
-      ))}
-    </span>
-  );
-}
 
 /** How many sims carry a label, in words. */
 const carried = (n: number) => (n === 0 ? 'no one yet' : n === 1 ? '1 sim' : `${n} sims`);
@@ -40,8 +19,8 @@ const picks = (e: KeyboardEvent) => e.key === 'Enter' && !e.nativeEvent.isCompos
  * suggests the board's labels as you type, most used first with how many
  * sims carry each, so the same label is given again rather than made twice;
  * a new one only when none fits, with its symbol. Given or taken off with
- * the editor's Save. Edit labels renames, re-symbols or removes them on
- * every card at once (one undo step each).
+ * the editor's Save. Edit labels opens the Labels panel, where renaming,
+ * a new symbol or removing one changes every card at once.
  */
 export function SimMarkers({
   defs,
@@ -49,6 +28,7 @@ export function SimMarkers({
   picked,
   onPick,
   onDefs,
+  onEdit,
 }: {
   defs: readonly SimMarker[];
   /** How many sims on the board carry each label (markerCounts). */
@@ -56,13 +36,15 @@ export function SimMarkers({
   picked: readonly string[];
   onPick: (ids: string[]) => void;
   onDefs: (next: SimMarker[], undoLabel: string) => void;
+  /** Opens the Labels panel. */
+  onEdit: () => void;
 }) {
-  const [mode, setMode] = useState<'pick' | 'new' | 'edit'>('pick');
+  const [mode, setMode] = useState<'pick' | 'new'>('pick');
   const [query, setQuery] = useState('');
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
   const [draft, setDraft] = useState('');
-  const [mark, setMark] = useState(MARKER_SYMBOLS[2]!.mark);
+  const [mark, setMark] = useState(MARKER_SYMBOLS[0]!.mark);
   const id = useId();
   const has = new Set(picked);
   const mine = defs.filter((d) => has.has(d.id));
@@ -121,57 +103,12 @@ export function SimMarkers({
           Labels
         </span>
         {mode === 'pick' && defs.length > 0 && (
-          <button type="button" className="edlink" onClick={() => setMode('edit')}>
+          <button type="button" className="edlink" onClick={onEdit}>
             Edit labels
           </button>
         )}
       </div>
-      {mode === 'edit' ? (
-        <div className="edmarkers__edit">
-          <ul className="edmarkers__list">
-            {defs.map((d) => (
-              <li key={d.id}>
-                <SymbolPicker
-                  value={d.mark}
-                  label={`Symbol for ${d.label}`}
-                  onChange={(m) => m !== d.mark && onDefs(defs.map((x) => (x.id === d.id ? { ...x, mark: m } : x)), `Label ${d.label}: ${m}`)}
-                />
-                <span className="edmarkers__row">
-                  <input
-                    type="text"
-                    defaultValue={d.label}
-                    aria-label={`Name of the label ${d.label}`}
-                    onKeyDown={(e) => picks(e) && (e.preventDefault(), e.stopPropagation(), e.currentTarget.blur())}
-                    onBlur={(e) => {
-                      const words = e.currentTarget.value.trim();
-                      if (words && words !== d.label) onDefs(defs.map((x) => (x.id === d.id ? { ...x, label: words } : x)), `Rename the label ${d.label} to ${words}`);
-                      else e.currentTarget.value = d.label;
-                    }}
-                  />
-                  <span className="edmarkers__count">{carried(counts.get(d.id) ?? 0)}</span>
-                  <button
-                    type="button"
-                    className="edmarkers__bin"
-                    aria-label={`Remove the label ${d.label} from the board`}
-                    title="Takes this label off every sim and removes it. Undo brings it back."
-                    onClick={() => {
-                      onDefs(defs.filter((x) => x.id !== d.id), `Remove the label ${d.label}`);
-                      if (has.has(d.id)) onPick(picked.filter((x) => x !== d.id));
-                    }}
-                  >
-                    <Trash aria-hidden="true" />
-                  </button>
-                </span>
-              </li>
-            ))}
-          </ul>
-          <div className="edmarkers__actions">
-            <button type="button" className="edmarkers__done" onClick={() => setMode('pick')}>
-              Done
-            </button>
-          </div>
-        </div>
-      ) : mode === 'new' ? (
+      {mode === 'new' ? (
         <div className="edmarkers__new" role="group" aria-label="New label">
           <label className="edmarkers__field">
             <span>New label</span>
@@ -194,7 +131,7 @@ export function SimMarkers({
               }}
             />
           </label>
-          <SymbolPicker value={mark} onChange={setMark} label="Its symbol" />
+          <LabelSymbols value={mark} onChange={setMark} label="Its symbol" />
           <div className="edmarkers__actions">
             <button type="button" className="edmarkers__done" onClick={() => setMode('pick')}>
               Cancel

@@ -11,6 +11,8 @@ import { cardName } from '../lib/plan.ts';
 import { bloodlineWhat, dynastyWhat, familyWhat, generationGroups, simList, stageWord, type SimList } from '../lib/simList.ts';
 import { isHighlightMatch } from '../lib/utils.ts';
 import { SimListPanel } from './SimListPanel.tsx';
+import { BulkLabels } from './BulkLabels.tsx';
+import type { SimNode } from '../types/whiteboard.ts';
 
 /** Which highlight a list shows: the Filters chips, a dynasty, a sim's family, or a sim's bloodline. */
 export type ListOf = 'highlight' | 'dynasty' | 'family' | 'bloodline';
@@ -50,6 +52,7 @@ export function HighlightList({ wb, of, onPick, onChange, onShowAll, onClose, st
     dynasties: wb.dynastyNames,
     risks: wb.dynastyRisks,
     markerDefs: wb.markers,
+    labels: (sims: SimNode[], title: (n: number) => string, onClose: () => void) => <BulkLabels wb={wb} sims={sims} title={title} onClose={onClose} />,
     ...(startFolded ? { startFolded } : {}),
   };
 

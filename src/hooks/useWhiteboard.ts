@@ -3,7 +3,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { growHousehold, landMovedCards, type Box as LandBox } from '../lib/landing.ts';
 import { linkStep, named } from '../lib/undoNames.ts';
 import seedData from '../data/whiteboard.json';
-import { ADDED_HOUSEHOLD, AGES_H, CARD_H, DECEASED_STATE, DYNASTY_ROLES, FOCUS_SIM_K, householdChipRange, labelOfChip, NOT_IN_WORLD, STATUS_FLASH_MS, TILE, UEDIT, ZOOM_MAX, ZOOM_MIN } from '../lib/constants.ts';
+import { ADDED_HOUSEHOLD, AGES_H, CARD_H, DECEASED_STATE, DYNASTY_ROLES, FOCUS_SIM_K, hiLabelChip, householdChipRange, labelOfChip, NOT_IN_WORLD, STATUS_FLASH_MS, TILE, UEDIT, ZOOM_MAX, ZOOM_MIN } from '../lib/constants.ts';
 import { freeLotsIn, homeLotFields, householdLots, lotKey, lotPick, saveLotCatalog, vacantLotsIn, type GameLot } from '../lib/places.ts';
 import { choiceWorld, householdsOverLimit, readHouseholdLimit, writeHouseholdLimit, type HomeChoice } from '../lib/whereTheyLive.ts';
 import { frameWithLots, lotBoxCols, placeLotBoxes } from '../lib/lotBoxes.ts';
@@ -13,7 +13,7 @@ import { firstChapter } from '../lib/firstChapter.ts';
 import { logError } from '../lib/errorLog.ts';
 import { chronicleEntry, mergeChronicles, withEntry, type ChronicleEntry } from '../lib/chronicle.ts';
 import { cardYearsText, deathWindows, simYears, unionDays, yearLabel } from '../lib/calendar.ts';
-import { boardMarkers } from '../lib/markers.ts';
+import { boardMarkers, mergeMarker, withMarker } from '../lib/markers.ts';
 import { familyTreeOf, generationLayout, genRailShown, genRailWidth, type GenMode } from '../lib/generationView.ts';
 import { genTreeEdges, partnerVerts } from '../lib/genTreeLines.ts';
 import { babyDynasty, babyDynastyKeys, joinDescendants } from '../lib/dynastyJoin.ts';
@@ -667,6 +667,8 @@ export function useWhiteboard() {
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [gamesOpen, setGamesOpen] = useState(false);
   const [agesOpen, setAgesOpen] = useState(false);
+  /** The Labels panel, and where it was opened from: Highlight gets a way back. */
+  const [labelsOpen, setLabelsOpen] = useState<null | 'highlight' | 'other'>(null);
   const [playOpen, setPlayOpen] = useState(false);
   /** The View panel: how the board is arranged and what it shows. */
   const [viewOpen, setViewOpen] = useState(false);
@@ -1687,6 +1689,35 @@ export function useWhiteboard() {
             })
           : ns,
       );
+    },
+    [pushUndo],
+  );
+
+  /**
+   * Many sims given a label, or with it taken off: one undo step. `def`, a
+   * label new to the board, joins its list in the same step. Pets are the
+   * caller's to leave out.
+   */
+  const setSimsMarker = useCallback(
+    (ids: readonly string[], markerId: string, on: boolean, undoLabel: string, def?: SimMarker) => {
+      pushUndo(undoLabel);
+      if (def) setPlanner((p) => ({ ...p, markers: [...(p.markers ?? []), def] }));
+      setNodesCore((ns) => withMarker(ns, new Set(ids), markerId, on));
+    },
+    [pushUndo],
+  );
+
+  /**
+   * One label folded into another, as renaming it to a name the board has:
+   * every sim with `from` has `into` instead, `from` leaves the list, and a
+   * highlight of it lights `into`. One undo step.
+   */
+  const mergeMarkers = useCallback(
+    (from: string, into: string, undoLabel: string) => {
+      pushUndo(undoLabel);
+      setNodesCore((ns) => mergeMarker(ns, from, into));
+      setPlanner((p) => ({ ...p, markers: (p.markers ?? []).filter((m) => m.id !== from) }));
+      setHiAges((h) => (h.has(hiLabelChip(from)) ? new Set([...h].filter((k) => k !== hiLabelChip(from)).concat(hiLabelChip(into))) : h));
     },
     [pushUndo],
   );
@@ -5245,6 +5276,8 @@ export function useWhiteboard() {
     setGamesOpen,
     agesOpen,
     setAgesOpen,
+    labelsOpen,
+    setLabelsOpen,
     playOpen,
     setPlayOpen,
     connectMenu,
@@ -5309,6 +5342,8 @@ export function useWhiteboard() {
     calendar,
     markers,
     setMarkers,
+    setSimsMarker,
+    mergeMarkers,
     setDeclaredParent,
     genView,
     setGenView,

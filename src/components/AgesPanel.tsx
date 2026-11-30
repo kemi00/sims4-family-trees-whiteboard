@@ -58,6 +58,8 @@ type Props = {
   /** The household limit the board warns past (the game's 8, a mod's number), or null for none. */
   limit?: number | null;
   onClear: () => void;
+  /** Opens the Labels panel, to rename a label or change its symbol. */
+  onEditLabels?: () => void;
 };
 
 /** Filters › Highlight: light up sims by life stage, gender, family or dynasty role. */
@@ -72,6 +74,7 @@ export function AgesPanel({
   onSetRange,
   limit = HOUSEHOLD_LIMIT,
   onClear,
+  onEditLabels,
 }: Props) {
   // Counts follow what the board shows: hidden games and play types are left
   // out, as on the board. So are the deceased, whom the chips never pick.
@@ -241,10 +244,13 @@ export function AgesPanel({
             : []),
         ])}
         {labels.length > 0 &&
-          row(
+          rowOf(
             'labels',
             'Labels',
-            labels.map((d) => {
+            <div className="hlrow__body">
+              <div className="agechips">
+                {labels
+                  .map((d) => {
               const key = hiLabelChip(d.id);
               return {
                 key,
@@ -262,7 +268,15 @@ export function AgesPanel({
                 toggle: toggleKey(key),
                 data: { 'data-label': d.id },
               };
-            }),
+                  })
+                  .map(chipButton)}
+              </div>
+              {onEditLabels && (
+                <button type="button" className="edlink" onClick={onEditLabels}>
+                  Edit labels
+                </button>
+              )}
+            </div>,
             'Your own labels, on the board only',
           )}
         {(cntPlanned > 0 || hiAges.has(HI_IN_GAME) || hiAges.has(HI_PLANNED)) &&

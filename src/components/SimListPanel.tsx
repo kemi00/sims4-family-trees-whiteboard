@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Copy } from '../icons.ts';
+import { Copy, Tag } from '../icons.ts';
 import { copyText } from '../lib/clipboard.ts';
 import type { DynastyRisk } from '../lib/dynastyMenu.ts';
 import type { DynastyName } from '../lib/generations.ts';
-import type { SimMarker } from '../types/whiteboard.ts';
+import type { SimMarker, SimNode } from '../types/whiteboard.ts';
 import { worldIconUrl } from '../lib/places.ts';
 import { cardName } from '../lib/plan.ts';
 import { simCardClass, simCardText } from '../lib/simCard.ts';
@@ -48,6 +48,8 @@ type Props = {
   onClose: () => void;
   /** A short message on the board's status pill: "Copied list to clipboard". */
   flash: (msg: string) => void;
+  /** The label picker for everyone listed (BulkLabels), with its title; unset where labels can't be given. */
+  labels?: (sims: SimNode[], title: (n: number) => string, onClose: () => void) => ReactNode;
 };
 
 /** A world shows this many cards, with Show more for the rest, as Possible partners does. */
@@ -85,8 +87,11 @@ export function SimListPanel({
   onHover,
   onClose,
   flash,
+  labels,
 }: Props) {
   const [sort, setSort] = useState<Sort>(groups ? 'group' : 'world');
+  /** Label all is open in the foot. */
+  const [labelling, setLabelling] = useState(false);
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
   const [query, setQuery] = useState('');
   // A card singled out by the list lets go when the list closes under the pointer.
@@ -244,6 +249,15 @@ export function SimListPanel({
       {list.hidden > 0 && <p className="slist__hidden">{hiddenNote}</p>}
       {(footer || list.count > 0) && (
         <div className="slist__foot">
+          {labelling && labels && list.count > 0 && !none && (
+            <div className="slist__labels">
+              {labels(
+                az.map((r) => r.sim),
+                (n) => (n === 1 ? 'Label the sim in this list' : q ? `Label the ${n} sims found` : `Label the ${n} sims in this list`),
+                () => setLabelling(false),
+              )}
+            </div>
+          )}
           {footer}
           {list.count > 1 && (
             <div className="slist__orderctl" role="group" aria-label="List order">
@@ -268,10 +282,24 @@ export function SimListPanel({
             </div>
           )}
           {list.count > 0 && !none && (
-            <button type="button" className="slist__copy" title="Copy the sims in this list as text, in this order, to paste anywhere" onClick={copyList}>
-              <Copy size={13} aria-hidden="true" />
-              <span>Copy list</span>
-            </button>
+            <span className="slist__acts">
+              {labels && (
+                <button
+                  type="button"
+                  className="slist__copy"
+                  aria-expanded={labelling}
+                  title="Give a label to everyone in this list, or take one off them all"
+                  onClick={() => setLabelling((o) => !o)}
+                >
+                  <Tag size={13} aria-hidden="true" />
+                  <span>Label all</span>
+                </button>
+              )}
+              <button type="button" className="slist__copy" title="Copy the sims in this list as text, in this order, to paste anywhere" onClick={copyList}>
+                <Copy size={13} aria-hidden="true" />
+                <span>Copy list</span>
+              </button>
+            </span>
           )}
         </div>
       )}
