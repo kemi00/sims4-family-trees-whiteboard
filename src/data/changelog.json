@@ -1,6 +1,11 @@
 {
  "entries": [
   {
+   "sha": "4fd2bb3",
+   "date": "2026-12-01",
+   "text": "A sim with more than one label shows their symbols a little apart on the card, so they no longer run together."
+  },
+  {
    "sha": "5565cd3",
    "date": "2026-12-01",
    "text": "On a phone, turning on Select shows one short line, \u201cSelect is on: tap sims to pick them\u201d, instead of a big message over the top of the board, and it makes way for the selection bar once you pick sims. The selection bar\u2019s buttons fit on one row."
