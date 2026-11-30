@@ -26,6 +26,7 @@ import {
   SEL_BADGE_MIN_SCREEN_PX,
   TILE,
   ZOOM_MAX,
+  selectModeTip,
 } from '../lib/constants.ts';
 import {
   applyChromeTranslates,
@@ -1492,7 +1493,7 @@ export function WhiteboardStage({ wb, svgRef, stageRef, tipsReady, onOpenSave, o
         } else {
           wb.setStatus(
             wb.selectMode
-              ? 'Select is on: click Sims one by one, or drag a box around Sims, households or worlds. Drag them to move them. Hold Space to move around.'
+              ? selectModeTip()
               : '',
           );
         }
@@ -2369,7 +2370,8 @@ export function WhiteboardStage({ wb, svgRef, stageRef, tipsReady, onOpenSave, o
           </g>
         )}
       </svg>
-      {wb.status && (
+      {/* Select's own tip steps aside once sims are picked: the selection bar says it there. */}
+      {wb.status && !(selectedSims.length > 0 && wb.status === selectModeTip()) && (
         <div id="status" role="status" aria-live="polite" style={{ display: 'block' }}>
           <StepText text={wb.status} />
         </div>
