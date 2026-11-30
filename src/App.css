@@ -1873,6 +1873,8 @@ svg{width:100%;height:100%;display:block;touch-action:none}
 /* Copy list: the list as text, at the foot's far end, as quiet as the order. */
 .slist .slist__copy{display:inline-flex;align-items:center;gap:4px;margin-left:auto;padding:3px 8px;border:none;border-radius:6px;background:transparent;color:var(--ink-2);font-size:11px;font-weight:600;white-space:nowrap}
 .slist .slist__copy:hover{background:var(--hover);color:var(--ink)}
+/* On a touch screen the foot's choices and Copy list are a finger tall, as the board's other small buttons are; the foot's own padding gives way so it hardly grows. */
+@media (pointer:coarse){.slist .slist__sortopt,.slist .slist__copy,.slist__check{min-height:40px}.slist__foot{padding-block:2px 4px}}
 .slist__check{display:inline-flex;align-items:center;gap:6px;color:var(--ink-2);font-weight:600;cursor:pointer;white-space:nowrap}
 .slist__check input{width:14px;height:14px;margin:0;accent-color:var(--accent)}
 /* With ancestors too: the sim themself, a quiet divider between the generations above and below. */
