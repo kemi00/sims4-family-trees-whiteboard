@@ -1,6 +1,11 @@
 {
  "entries": [
   {
+   "sha": "92fde89",
+   "date": "2026-12-01",
+   "text": "Labels have a panel of their own: rename a label or change its symbol and every sim with it changes at once, and renaming one to a name you already have offers to merge them. Label many sims at once from the selection bar, or everyone in a highlight\u2019s list with Label all. There are now 16 symbols to choose from, with a square, a note, a cross and a flag."
+  },
+  {
    "sha": "9938d10",
    "date": "2026-11-30",
    "text": "Labels are back: give a sim your own label in the editor, like Criminal, and its symbol shows before their name on every card. As you type, the board suggests the labels you already have, with how many sims carry each, so you reuse them instead of making doubles. Highlight has a Labels row to light up everyone with a label, and the list says \u201c3 sims labelled Criminal\u201d."
