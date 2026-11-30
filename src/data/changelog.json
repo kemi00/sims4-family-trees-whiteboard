@@ -1,6 +1,11 @@
 {
  "entries": [
   {
+   "sha": "9938d10",
+   "date": "2026-11-30",
+   "text": "Labels are back: give a sim your own label in the editor, like Criminal, and its symbol shows before their name on every card. As you type, the board suggests the labels you already have, with how many sims carry each, so you reuse them instead of making doubles. Highlight has a Labels row to light up everyone with a label, and the list says \u201c3 sims labelled Criminal\u201d."
+  },
+  {
    "sha": "2a57069",
    "date": "2026-11-30",
    "text": "On a phone, the order choices and Copy list at the foot of a highlight\u2019s list are now big enough to tap easily."
