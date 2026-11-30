@@ -374,8 +374,10 @@ type Props = {
   onDeclareParent?: (edgeId: string, on: boolean) => void;
   /** A dynasty's crest from the last save, by dynasty key, for the dynasty card. */
   crestOf?: (key: string) => DynastyStanding['crest'];
-  /** The board's markers (SimMarkers), and a change to that list: one undo step, every card at once. */
+  /** The board's labels (SimMarkers; markers in the data), and a change to that list: one undo step, every card at once. */
   markerDefs: readonly SimMarker[];
+  /** How many sims carry each label, for the suggestions (markerCounts). */
+  markerCounts: ReadonlyMap<string, number>;
   onSetMarkers: (next: SimMarker[], undoLabel: string) => void;
   onMove: (world: string, houseGid: string, newName: string) => void;
   /** Move this sim's whole household to another world (moveHouseholdToWorld). */
@@ -470,6 +472,7 @@ export function SimEditor({
   funds,
   calendar = null,
   markerDefs,
+  markerCounts,
   onSetMarkers,
   onDeclareParent,
   crestOf,
@@ -1923,7 +1926,7 @@ export function SimEditor({
               }}
             />
           )}
-          {!isPet && !PARKED.markers && <SimMarkers defs={markerDefs} picked={markerIds} onPick={setMarkerIds} onDefs={onSetMarkers} />}
+          {!isPet && !PARKED.markers && <SimMarkers defs={markerDefs} counts={markerCounts} picked={markerIds} onPick={setMarkerIds} onDefs={onSetMarkers} />}
           {!isPet &&
             (bio || bioOpen ? (
               <>

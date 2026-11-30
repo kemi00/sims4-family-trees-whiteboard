@@ -52,8 +52,12 @@ export type SimCardFlag = { text: string; risk?: true };
 
 /** A sim card's three lines. */
 export type SimCardLines = {
-  /** Their dynasty role's mark (👑 ⚜️ 🥀), or nothing. */
+  /** Their labels' symbols, then their dynasty role's mark (👑 ⚜️ 🥀), as text; or nothing. */
   mark: string;
+  /** The labels they carry, for their symbols in colour before the name. */
+  labels: SimMarker[];
+  /** Their dynasty role's mark alone, or nothing. */
+  roleMark: string;
   name: string;
   /** Grey: what they are, then where they live. */
   meta: string;
@@ -102,8 +106,12 @@ export function simCardLines(p: SimNode, o: SimCardOptions): SimCardLines {
         ...(risk ? [{ text: 'at risk', risk: true as const }] : []),
         ...(o.extra ?? []).filter(Boolean).map((text) => ({ text })),
       ];
+  const labels = o.markerDefs ? markersOf(p, o.markerDefs) : [];
+  const roleMark = p.dynastyRole ? DYNASTY_ROLES[p.dynastyRole].mark : '';
   return {
-    mark: [...(o.markerDefs ? markersOf(p, o.markerDefs).map((m) => m.mark) : []), p.dynastyRole ? DYNASTY_ROLES[p.dynastyRole].mark : ''].filter(Boolean).join(' '),
+    mark: [...labels.map((m) => m.mark), roleMark].filter(Boolean).join(' '),
+    labels,
+    roleMark,
     name: cardName(p),
     meta: meta.filter(Boolean).join(' · '),
     flags,

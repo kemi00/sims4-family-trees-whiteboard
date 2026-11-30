@@ -3,7 +3,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { growHousehold, landMovedCards, type Box as LandBox } from '../lib/landing.ts';
 import { linkStep, named } from '../lib/undoNames.ts';
 import seedData from '../data/whiteboard.json';
-import { ADDED_HOUSEHOLD, AGES_H, CARD_H, DECEASED_STATE, DYNASTY_ROLES, FOCUS_SIM_K, householdChipRange, NOT_IN_WORLD, STATUS_FLASH_MS, TILE, UEDIT, ZOOM_MAX, ZOOM_MIN } from '../lib/constants.ts';
+import { ADDED_HOUSEHOLD, AGES_H, CARD_H, DECEASED_STATE, DYNASTY_ROLES, FOCUS_SIM_K, householdChipRange, labelOfChip, NOT_IN_WORLD, STATUS_FLASH_MS, TILE, UEDIT, ZOOM_MAX, ZOOM_MIN } from '../lib/constants.ts';
 import { freeLotsIn, homeLotFields, householdLots, lotKey, lotPick, saveLotCatalog, vacantLotsIn, type GameLot } from '../lib/places.ts';
 import { choiceWorld, householdsOverLimit, readHouseholdLimit, writeHouseholdLimit, type HomeChoice } from '../lib/whereTheyLive.ts';
 import { frameWithLots, lotBoxCols, placeLotBoxes } from '../lib/lotBoxes.ts';
@@ -1655,8 +1655,18 @@ export function useWhiteboard() {
     [edges, pushUndo, nodesCore],
   );
 
-  /** The markers sims can carry: the board's own, or the two it starts with. */
-  const markers = useMemo(() => boardMarkers(planner), [planner]);
+  /** The labels sims can carry (markers in the data): the board's own, or the old starters a sim carries. */
+  const markers = useMemo(() => boardMarkers(planner, nodesCore), [planner, nodesCore]);
+  // Old starters a sim carries become the board's own list, so taking the last one off a sim keeps the label to give again.
+  useEffect(() => {
+    if (!planner.markers && markers.length) setPlanner((p) => (p.markers ? p : { ...p, markers: [...markers] }));
+  }, [planner.markers, markers]);
+  // A label gone from the board (removed, or another board loaded) leaves the highlight too.
+  useEffect(() => {
+    const ids = new Set(markers.map((m) => m.id));
+    if (![...hiAges].some((h) => labelOfChip(h) !== null && !ids.has(labelOfChip(h)!))) return;
+    setHiAges((s) => new Set([...s].filter((h) => labelOfChip(h) === null || ids.has(labelOfChip(h)!))));
+  }, [markers, hiAges]);
 
   /**
    * The board's markers, added to, renamed or given another symbol: one undo
@@ -2362,8 +2372,9 @@ export function useWhiteboard() {
       unborn: plannedChildIds,
       planned: new Set(nodesCore.filter(isPlannedSim).map((n) => n.id)),
       householdSizes: householdSizes(nodesCore),
+      labels: markers,
     }),
-    [partneredIds, siblingIds, shownEdges, alive, plannedChildIds, nodesCore],
+    [partneredIds, siblingIds, shownEdges, alive, plannedChildIds, nodesCore, markers],
   );
   /** Each planned child's parents, for its card ("Child of Jules ＋ Bess"). */
   const plannedParents = useMemo(() => {

@@ -1,4 +1,4 @@
-import { useId, type ReactNode } from 'react';
+import { useId, type CSSProperties, type ReactNode } from 'react';
 import {
   AGES_H,
   DECEASED_STATE,
@@ -26,10 +26,12 @@ import {
   SPECIES_H,
   hiDynastyChip,
   hiHouseholdRange,
+  hiLabelChip,
   householdChipRange,
   type HiDynastyRole,
 } from '../lib/constants.ts';
 import { highlightActive, highlightSummary } from '../lib/highlight.ts';
+import { markerColor } from '../lib/markers.ts';
 import { isUnhousedGid } from '../lib/unhoused.ts';
 import { dynastyStanding, hasLifeStage, isPet, type HighlightSets } from '../lib/utils.ts';
 import type { SimNode } from '../types/whiteboard.ts';
@@ -175,6 +177,9 @@ export function AgesPanel({
       cntGender(g) > 0 ||
       hiAges.has(g),
   );
+  // The board's labels any sim carries (the living shown ones counted), or one still on.
+  const carried = new Set(nodes.flatMap((n) => n.markers ?? []));
+  const labels = (sets.labels ?? []).filter((d) => carried.has(d.id) || hiAges.has(hiLabelChip(d.id)));
   const active = highlightActive(hiAges, hiSingle);
   const summary = highlightSummary({ nodes, shown: packVis, hi: hiAges, hiSingle, ...sets });
   const toggleKey = (key: string) => () => onToggle(key);
@@ -235,6 +240,31 @@ export function AgesPanel({
               ]
             : []),
         ])}
+        {labels.length > 0 &&
+          row(
+            'labels',
+            'Labels',
+            labels.map((d) => {
+              const key = hiLabelChip(d.id);
+              return {
+                key,
+                text: (
+                  <>
+                    <span className="hlmark" style={{ '--mark': markerColor(d.mark) } as CSSProperties} aria-hidden="true">
+                      {d.mark}
+                    </span>
+                    {d.label}
+                  </>
+                ),
+                title: `Sims you labelled ${d.label}`,
+                count: cnt((n) => !!n.markers?.includes(d.id)),
+                on: hiAges.has(key),
+                toggle: toggleKey(key),
+                data: { 'data-label': d.id },
+              };
+            }),
+            'Your own labels, on the board only',
+          )}
         {(cntPlanned > 0 || hiAges.has(HI_IN_GAME) || hiAges.has(HI_PLANNED)) &&
           row(
             'game',

@@ -3,6 +3,7 @@ import { Copy } from '../icons.ts';
 import { copyText } from '../lib/clipboard.ts';
 import type { DynastyRisk } from '../lib/dynastyMenu.ts';
 import type { DynastyName } from '../lib/generations.ts';
+import type { SimMarker } from '../types/whiteboard.ts';
 import { worldIconUrl } from '../lib/places.ts';
 import { cardName } from '../lib/plan.ts';
 import { simCardClass, simCardText } from '../lib/simCard.ts';
@@ -24,6 +25,8 @@ type Props = {
   dynasties: Map<string, DynastyName>;
   /** The dynasties at risk: "at risk" follows theirs on the cards. */
   risks: ReadonlyMap<string, DynastyRisk>;
+  /** The board's labels: a card shows the symbols of those its sim carries before the name, as on the board. */
+  markerDefs?: readonly SimMarker[];
   /** A dynasty's own list: its cards don't repeat the dynasty its title names. */
   noDynasty?: boolean;
   /** Two-line cards: a bloodline's list reads who and whose child. */
@@ -70,6 +73,7 @@ export function SimListPanel({
   list,
   dynasties,
   risks,
+  markerDefs,
   noDynasty,
   brief,
   groups,
@@ -111,7 +115,7 @@ export function SimListPanel({
    * words, under their world or generation with how many.
    */
   const copyList = () => {
-    const line = (r: SimListRow, world = false) => `- ${simCardText(r.sim, { what: r.what, dynasties, risks, world, noDynasty, brief })}`;
+    const line = (r: SimListRow, world = false) => `- ${simCardText(r.sim, { what: r.what, dynasties, risks, world, noDynasty, brief, ...(markerDefs ? { markerDefs } : {}) })}`;
     const block = (head: string, rows: SimListRow[]) => [`${head} (${rows.length})`, ...rows.map((r) => line(r))].join('\n');
     const body =
       order === 'group'
@@ -136,7 +140,7 @@ export function SimListPanel({
         onFocus={() => onHover(new Set([r.sim.id]))}
         onBlur={() => onHover(null)}
       >
-        <SimCard sim={r.sim} what={r.what} dynasties={dynasties} risks={risks} world={world} noDynasty={noDynasty} brief={brief} />
+        <SimCard sim={r.sim} what={r.what} dynasties={dynasties} risks={risks} world={world} noDynasty={noDynasty} brief={brief} {...(markerDefs ? { markerDefs } : {})} />
       </button>
     </li>
   );

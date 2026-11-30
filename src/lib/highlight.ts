@@ -1,6 +1,6 @@
-import { AGES_H, DECEASED_STATE, GENDERS, HI_AGE_UNSET, HI_DESCENDANTS, HI_DYNASTY, HI_IN_GAME, HI_IN_WORLD, HI_MARRIED, HI_NO_CHILDREN, HI_NO_DYNASTY, HI_NO_SIBLINGS, HI_NO_WORLD, HI_NOT_BORN, HI_PLANNED, HI_ROMANCE, HI_SIBLINGS, hiDynastyChip, householdChipRange, SPECIES_H, type HiDynastyRole } from './constants.ts';
+import { AGES_H, DECEASED_STATE, GENDERS, HI_AGE_UNSET, HI_DESCENDANTS, HI_DYNASTY, HI_IN_GAME, HI_IN_WORLD, HI_MARRIED, HI_NO_CHILDREN, HI_NO_DYNASTY, HI_NO_SIBLINGS, HI_NO_WORLD, HI_NOT_BORN, HI_PLANNED, HI_ROMANCE, HI_SIBLINGS, hiDynastyChip, hiLabelChip, householdChipRange, SPECIES_H, type HiDynastyRole } from './constants.ts';
 import { isHighlightMatch, type HighlightSets } from './utils.ts';
-import type { SimNode } from '../types/whiteboard.ts';
+import type { SimMarker, SimNode } from '../types/whiteboard.ts';
 
 const AGE_NOUN: Record<string, [string, string]> = {
   Infant: ['infant', 'infants'],
@@ -40,11 +40,12 @@ function listed(items: string[], word: 'and' | 'or'): string {
  * What the highlight chips pick, in words, for `n` matches: "female
  * infants", "single male elders and teens", "female cats", "infants, plus
  * cats", "single female young adults with no children who are dynasty
- * members with no role". Singular for one ("1 female infant"). Age and pet
- * chips add up; gender, family chips and dynasty roles narrow them,
- * as in isHighlightMatch.
+ * members with no role", "elders labelled Criminal or Wealthy". Singular
+ * for one ("1 female infant"). Age, pet and label chips add up; gender,
+ * family chips, dynasty roles and labels narrow them, as in isHighlightMatch.
+ * `labels`: the board's labels, for their names.
  */
-export function highlightPhrase(hi: ReadonlySet<string>, hiSingle: boolean, n: number): string {
+export function highlightPhrase(hi: ReadonlySet<string>, hiSingle: boolean, n: number, labels: readonly SimMarker[] = []): string {
   const one = n === 1;
   const word = one ? 'or' : 'and';
   const pick = ([singular, plural]: [string, string]) => (one ? singular : plural);
@@ -71,6 +72,9 @@ export function highlightPhrase(hi: ReadonlySet<string>, hiSingle: boolean, n: n
     // In a world or Not in any world: one side, after the noun ("female sims in a world"); both are everyone.
     const where = hi.has(HI_IN_WORLD) === hi.has(HI_NO_WORLD) ? '' : hi.has(HI_IN_WORLD) ? 'in a world' : 'not in any world';
     const whereText = where ? `${inGame ? ' and' : ''} ${where}` : '';
+    // Labels, after where they live: "elders labelled Criminal or Wealthy".
+    const named = labels.filter((l) => hi.has(hiLabelChip(l.id))).map((l) => l.label);
+    const labelText = named.length ? ` labelled ${listed(named, 'or')}` : '';
     const partnerText = allPartners || before || !partners.length ? '' : ` ${one ? 'who is' : 'who are'} ${listed(partners, 'or')}`;
     // A pair with both sides picked is everyone: said only when one side is.
     const side = (yes: string, no: string, word: string): { has?: string; not?: string } | null =>
@@ -99,7 +103,7 @@ export function highlightPhrase(hi: ReadonlySet<string>, hiSingle: boolean, n: n
       : none
         ? ` who ${one ? 'is' : 'are'} in no dynasty`
         : '';
-    groups.push([planned, before, gender, noun].filter(Boolean).join(' ') + inGame + whereText + partnerText + familyText + homeText + role);
+    groups.push([planned, before, gender, noun].filter(Boolean).join(' ') + inGame + whereText + labelText + partnerText + familyText + homeText + role);
   }
   if (pets.length) groups.push([gender, listed(pets, word)].filter(Boolean).join(' '));
   return groups.join(', plus ');
@@ -133,5 +137,5 @@ export function highlightSummary(
     living += 1;
     if (isHighlightMatch(n, hi, opts.hiSingle, opts)) count += 1;
   }
-  return { count, living, phrase: highlightPhrase(opts.hi, opts.hiSingle, count) };
+  return { count, living, phrase: highlightPhrase(opts.hi, opts.hiSingle, count, opts.labels) };
 }

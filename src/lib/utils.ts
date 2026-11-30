@@ -3,7 +3,7 @@ import { isOngoingCouple } from './coupleStory.ts';
 import type { ChronicleEntry } from './chronicle.ts';
 import { MAGIC_REALM, homeWorld, realmGid } from './realm.ts';
 import { isUnhousedGid } from './unhoused.ts';
-import { AGES_H, DECEASED_STATE, GENDER_CHIPS, HI_DESCENDANTS, HI_DYNASTY_CHIPS, HI_FAMILY_CHIPS, HI_MARRIED, HI_NO_CHILDREN, HI_NO_SIBLINGS, HI_NOT_BORN, HI_ROMANCE, HI_SIBLINGS, hiDynastyChip, householdChipRange, HI_AGE_UNSET, HI_GAME_CHIPS, HI_IN_GAME, HI_IN_WORLD, HI_NO_DYNASTY, HI_NO_WORLD, HI_PLANNED, HI_WORLD_CHIPS, LEGACY_NOT_IN_WORLD, NEW_SIM_GENDERS, NOT_IN_WORLD, type HiDynastyRole } from './constants.ts';
+import { AGES_H, DECEASED_STATE, GENDER_CHIPS, HI_DESCENDANTS, HI_DYNASTY_CHIPS, HI_FAMILY_CHIPS, HI_MARRIED, HI_NO_CHILDREN, HI_NO_SIBLINGS, HI_NOT_BORN, HI_ROMANCE, HI_SIBLINGS, hiDynastyChip, householdChipRange, HI_AGE_UNSET, HI_GAME_CHIPS, HI_IN_GAME, HI_IN_WORLD, HI_NO_DYNASTY, HI_NO_WORLD, HI_PLANNED, HI_WORLD_CHIPS, labelOfChip, LEGACY_NOT_IN_WORLD, NEW_SIM_GENDERS, NOT_IN_WORLD, type HiDynastyRole } from './constants.ts';
 import type {
   DeceasedMark,
   Edge,
@@ -14,6 +14,7 @@ import type {
   Point,
   SaveGameInfo,
   SimAgeUp,
+  SimMarker,
   SimNode,
   World,
   SimPronouns,
@@ -483,6 +484,8 @@ export type HighlightSets = {
   planned?: ReadonlySet<string>;
   /** Each household's living sims and pets, planned ones too, by its box (householdSizes): the household size range. */
   householdSizes?: ReadonlyMap<string, number>;
+  /** The board's labels (SimMarker), in its order: their chips and the words for them ("labelled Criminal"). */
+  labels?: readonly SimMarker[];
 };
 
 /**
@@ -495,7 +498,8 @@ export type HighlightSets = {
  * household size range narrows the rest, counting everyone at home, planned
  * babies and pets too, as the game's limit does. Pets ignore family,
  * household and dynasty chips, and only glow for their species chip, which a
- * gender chip narrows like it does ages. The deceased never match.
+ * gender chip narrows like it does ages. Label chips add up with each
+ * other and narrow the rest; pets carry no labels. The deceased never match.
  */
 export function isHighlightMatch(
   n: SimNode,
@@ -509,8 +513,11 @@ export function isHighlightMatch(
   let roles = 0;
   let family = 0;
   const ranges: { min: number; max: number | null }[] = [];
+  const labels: string[] = [];
   for (const h of hi) {
-    if (GENDER_CHIPS.has(h)) genders++;
+    const label = labelOfChip(h);
+    if (label !== null) labels.push(label);
+    else if (GENDER_CHIPS.has(h)) genders++;
     else if (HI_DYNASTY_CHIPS.has(h)) roles++;
     else if (HI_FAMILY_CHIPS.has(h) || HI_GAME_CHIPS.has(h) || HI_WORLD_CHIPS.has(h)) family++;
     else {
@@ -518,7 +525,7 @@ export function isHighlightMatch(
       if (range) ranges.push(range);
     }
   }
-  const kinds = hi.size - genders - roles - family - ranges.length;
+  const kinds = hi.size - genders - roles - family - ranges.length - labels.length;
   const genderOk = genders === 0 || hi.has(n.gender);
   if (isPet(n)) return !!n.species && hi.has(n.species) && genderOk;
   // Each sim is in one life stage chip: its own, Not born yet, or Age not set.
@@ -558,7 +565,9 @@ export function isHighlightMatch(
   const sizeOk = !ranges.length || (size !== undefined && ranges.some((r) => size >= r.min && (r.max === null || size <= r.max)));
   const standing = roles ? dynastyStanding(n) : null;
   const roleOk = roles === 0 || (standing ? hi.has(hiDynastyChip(standing)) : hi.has(HI_NO_DYNASTY));
-  return ageOk && genderOk && partnerOk && kidsOk && siblingsOk && gameOk && worldOk && sizeOk && roleOk;
+  // Labels add up: any one picked that the sim carries.
+  const labelOk = labels.length === 0 || labels.some((id) => !!n.markers?.includes(id));
+  return ageOk && genderOk && partnerOk && kidsOk && siblingsOk && gameOk && worldOk && sizeOk && roleOk && labelOk;
 }
 
 /** Married to a sim who is alive, now (their story's last step): the Married highlight. */

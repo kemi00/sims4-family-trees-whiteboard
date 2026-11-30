@@ -50,7 +50,7 @@ type Props = {
   hideSecrets?: boolean;
   /** Light these sims up on the board while their card is pointed at; null to stop. */
   onHover?: (ids: string[] | null) => void;
-  /** The board's markers, for the Marker menu and the cards. */
+  /** The board's labels (markers in the data), for the Label menu and the cards. */
   markers?: readonly SimMarker[];
 };
 
@@ -391,14 +391,14 @@ export function PartnerMenu({ menu, nodes, byid, edges, saveGame, onChoice, onPi
             )}
             {markerChoices.length > 0 && (
               <select
-                aria-label="Custom marker"
+                aria-label="Label"
                 value={marker}
                 onChange={(e) => {
                   setMarker(e.target.value);
                   reset();
                 }}
               >
-                <option value="">Any custom marker or none</option>
+                <option value="">Any label or none</option>
                 {markerChoices.map((m) => (
                   <option key={m.id} value={m.id}>{`${m.mark} ${m.label} (${markerCounts.get(m.id) ?? 0})`}</option>
                 ))}

@@ -111,7 +111,7 @@ import { connectOptions } from '../lib/connectOptions.ts';
 import { isOngoingCouple, isUnionEdge, nextStepLabel, nextSteps, storiesByPair, storySteps, type StoryStep } from '../lib/coupleStory.ts';
 import { Legend } from './Legend.tsx';
 import { keyMarks } from '../lib/keyMarks.ts';
-import { markersInUse } from '../lib/markers.ts';
+import { markerCounts, markersInUse } from '../lib/markers.ts';
 import { StoryTabs } from './PanelTabs.tsx';
 import { LinkSelectionChip } from './LinkSelectionChip.tsx';
 import { Minimap } from './Minimap.tsx';
@@ -1703,8 +1703,10 @@ export function WhiteboardStage({ wb, svgRef, stageRef, tipsReady, onOpenSave, o
     [wb.visibleNodes, wb.shownEdges, wb.show.groups, wb.freeLots, wb.offPlan, wb.planTally, wb.overLimit],
   );
 
-  // The board's markers some sim on it carries: the Key explains those.
+  // The board's labels some sim on it carries: the Key explains those.
   const markersShown = useMemo(() => markersInUse(wb.visibleNodes, wb.markers), [wb.visibleNodes, wb.markers]);
+  // How many sims carry each label, for the editor's suggestions.
+  const labelCounts = useMemo(() => markerCounts(wb.nodes), [wb.nodes]);
 
   // What of the board is on screen, for new sims to land where you can see
   // them: the stage, less the legend column beside it.
@@ -2984,6 +2986,7 @@ export function WhiteboardStage({ wb, svgRef, stageRef, tipsReady, onOpenSave, o
           editorRef={editorRef}
           onLayout={positionEditor}
           markerDefs={wb.markers}
+          markerCounts={labelCounts}
           onSetMarkers={wb.setMarkers}
           crestOf={(key) => wb.saveGame?.dynastyStanding?.[key]?.crest}
           onDeclareParent={wb.setDeclaredParent}

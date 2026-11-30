@@ -246,6 +246,10 @@ export const hiDynastyChip = (role: HiDynastyRole): string => `dynasty:${role}`;
 /** In no dynasty at all. */
 export const HI_NO_DYNASTY = 'dynasty:none';
 export const HI_DYNASTY_CHIPS: ReadonlySet<string> = new Set([...HI_DYNASTY.map(hiDynastyChip), HI_NO_DYNASTY]);
+/** A label chip (one of the board's own labels, SimMarker), by the label's id. */
+export const hiLabelChip = (id: string): string => `label:${id}`;
+/** The label a chip picks, or null for any other chip. */
+export const labelOfChip = (key: string): string | null => (key.startsWith('label:') ? key.slice(6) : null);
 
 /** The gender of a sim whose pronouns are neither she nor he. */
 export const NON_BINARY = 'Non-Binary';

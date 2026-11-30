@@ -49,6 +49,7 @@ export function HighlightList({ wb, of, onPick, onChange, onShowAll, onClose, st
     flash: wb.flashStatus,
     dynasties: wb.dynastyNames,
     risks: wb.dynastyRisks,
+    markerDefs: wb.markers,
     ...(startFolded ? { startFolded } : {}),
   };
 

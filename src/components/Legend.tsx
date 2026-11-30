@@ -438,10 +438,10 @@ function KeyPanel({
             </li>
           )}
           {markers.length > 0 && (
-            // Your own markers, as the cards show them before the name.
-            <li className="lgk lgk--marks" aria-label={`Custom markers, on your board only: ${markers.map((m) => m.label).join(', ')}`}>
+            // Your own labels, as the cards show them before the name.
+            <li className="lgk lgk--marks" aria-label={`Your labels, on your board only: ${markers.map((m) => m.label).join(', ')}`}>
               <span className="lgk__custom" aria-hidden="true">
-                Custom
+                Labels
               </span>
               {markers.map((m) => (
                 <span key={m.id} className="lgk__mark" aria-hidden="true">

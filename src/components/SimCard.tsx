@@ -1,5 +1,6 @@
 import { Fragment } from 'react';
 import { Prohibit } from '../icons.ts';
+import { markerColor } from '../lib/markers.ts';
 import { simCardLines, type SimCardOptions } from '../lib/simCard.ts';
 import type { SimNode } from '../types/whiteboard.ts';
 
@@ -18,13 +19,18 @@ type Props = SimCardOptions & {
  * list wraps it in its own `button.simcard` in a `ul.simcards`.
  */
 export function SimCard({ sim, when, ...opts }: Props) {
-  const { mark, name, meta, flags, riskTitle } = simCardLines(sim, opts);
+  const { labels, roleMark, name, meta, flags, riskTitle } = simCardLines(sim, opts);
   return (
     <>
       <span className="simcard__name">
         <span>
-          {mark ? `${mark} ` : ''}
-          {name}
+          {/* Their labels' symbols in colour, as on the board, each saying its label; the name in its own span, no loose text beside them. */}
+          {labels.map((m) => (
+            <span key={m.id} className="simcard__label" style={{ color: markerColor(m.mark) }} role="img" aria-label={m.label} data-tip={m.label}>
+              {m.mark}
+            </span>
+          ))}
+          <span>{`${roleMark ? `${roleMark} ` : ''}${name}`}</span>
         </span>
         {opts.forbidden && (
           <span className="simcard__no" role="img" aria-label={opts.forbidden} data-tip={opts.forbidden}>

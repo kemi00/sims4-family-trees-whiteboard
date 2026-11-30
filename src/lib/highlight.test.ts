@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import type { SimNode } from '../types/whiteboard.ts';
-import { HI_AGE_UNSET, HI_DESCENDANTS, HI_IN_GAME, HI_IN_WORLD, HI_MARRIED, HI_NO_CHILDREN, HI_NO_DYNASTY, HI_NO_SIBLINGS, HI_NO_WORLD, HI_NOT_BORN, HI_PLANNED, HI_ROMANCE, HI_SIBLINGS, hiDynastyChip, hiHouseholdChip, hiHouseholdRange } from './constants.ts';
+import { HI_AGE_UNSET, HI_DESCENDANTS, HI_IN_GAME, HI_IN_WORLD, HI_MARRIED, HI_NO_CHILDREN, HI_NO_DYNASTY, HI_NO_SIBLINGS, HI_NO_WORLD, HI_NOT_BORN, HI_PLANNED, HI_ROMANCE, HI_SIBLINGS, hiDynastyChip, hiHouseholdChip, hiHouseholdRange, hiLabelChip } from './constants.ts';
 import { highlightActive, highlightPhrase, highlightSummary } from './highlight.ts';
 
 const sim = (id: string, extra: Partial<SimNode>): SimNode =>
@@ -91,5 +91,28 @@ describe('the highlight count', () => {
       nodes, shown: (n) => n.pack !== 'Hidden', hi: new Set([HI_NO_SIBLINGS]), hiSingle: false,
       partnered: new Set(), siblings: new Set(['a', 'c']),
     }), { count: 2, living: 4, phrase: 'sims with no siblings' });
+  });
+
+  it('picks sims by their labels: labels add up, other chips narrow them, pets carry none', () => {
+    const labels = [
+      { id: 'm1', label: 'Criminal', mark: '★' },
+      { id: 'm2', label: 'Wealthy', mark: '§' },
+    ];
+    const nodes = [
+      sim('a', { markers: ['m1'] }),
+      sim('b', { markers: ['m1', 'm2'], age: 'Elder' }),
+      sim('c', { markers: ['m2'], age: 'Elder' }),
+      sim('d', {}),
+      sim('e', { markers: ['m1'], state: 'Deceased' }),
+      sim('f', { markers: ['m1'], species: 'Cat' } as Partial<SimNode>),
+    ];
+    const run = (hi: string[]) =>
+      highlightSummary({ nodes, shown: () => true, hi: new Set(hi), hiSingle: false, partnered: new Set(), labels });
+    assert.deepEqual(run([hiLabelChip('m1')]), { count: 2, living: 5, phrase: 'sims labelled Criminal' });
+    assert.equal(run([hiLabelChip('m1'), hiLabelChip('m2')]).phrase, 'sims labelled Criminal or Wealthy');
+    assert.equal(run([hiLabelChip('m1'), hiLabelChip('m2')]).count, 3);
+    assert.deepEqual(run([hiLabelChip('m1'), 'Elder']), { count: 1, living: 5, phrase: 'elder labelled Criminal' });
+    // A label gone from the board picks no one and says nothing.
+    assert.equal(run([hiLabelChip('gone')]).count, 0);
   });
 });

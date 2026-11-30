@@ -16,7 +16,7 @@ describe('a sim card', () => {
   it('reads like a possible partner: how close in life, home, then what to weigh', () => {
     const c: PartnerCandidate = { id: 'Matthew', gap: 0, gapDays: 0, approx: false, frozen: 'inactive', taken: false };
     const lines = simCardLines(sim('Matthew', { dynasty: 'Cuthbert' }), { dynasties, risks, candidate: c });
-    assert.deepEqual({ ...lines, flags: amber(lines) }, { mark: '', name: 'Matthew Cuthbert', meta: 'same age · Green Gables', flags: ['not aging now', 'Cuthbert dynasty'] });
+    assert.deepEqual({ ...lines, flags: amber(lines) }, { mark: '', labels: [], roleMark: '', name: 'Matthew Cuthbert', meta: 'same age · Green Gables', flags: ['not aging now', 'Cuthbert dynasty'] });
   });
 
   it('in a highlight list: what they are in place of the age gap, and their life clock from the save', () => {

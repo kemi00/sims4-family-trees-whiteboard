@@ -1263,6 +1263,9 @@ svg{width:100%;height:100%;display:block;touch-action:none}
 .agechips__n{font-weight:500;color:var(--ink-3);font-variant-numeric:tabular-nums}
 .agechips button.on .agechips__n{color:#fff;opacity:.85}
 .agechips button.zero{opacity:.5}
+/* A label chip's symbol in its own colour; white with the chip when it's on. */
+.agechips .hlmark{margin-right:4px;color:var(--mark)}
+.agechips button.on .hlmark{color:inherit}
 /* Filters › Highlight: one question per row, its name in a column of its own. */
 .hlhint{margin:6px 4px 4px;font-size:11px;line-height:1.4;color:var(--ink-3)}
 .hlrow{display:grid;grid-template-columns:84px minmax(0,1fr);gap:8px;padding:9px 0;border-top:1px solid var(--line)}
@@ -2063,6 +2066,8 @@ button.sheet-grab.sheet-grab.sheet-grab:focus-visible{outline:none;box-shadow:0 
 .simcards .simcard--passed{opacity:.55}
 .simcards .simcard--passed:hover,.simcards .simcard--passed:focus-visible{opacity:.85}
 .simcard__name{font-size:12px;font-weight:600;color:#22304a}
+/* A label's symbol before the name, in its colour as on the board. */
+.simcard__label{margin-right:.3em}
 .simcard__meta{font-size:10.5px;font-weight:400;color:#5c6673}
 .simcard__flags{font-size:10px;font-weight:400;color:var(--warn)}
 .simcard__risk{font-weight:600;color:var(--warn-strong)}
@@ -2423,15 +2428,28 @@ button.sheet-grab.sheet-grab.sheet-grab:focus-visible{outline:none;box-shadow:0 
 .dynp__top .crest{margin-right:-2px;align-self:center}
 .dynp__about{margin:2px 10px 6px;font-size:12px;line-height:1.45;color:var(--ink-2);font-style:italic}
 
-/* Editor: Markers, the board's own marks for sims. */
+/* Editor: Labels (markers in the data), the board's own marks for sims. */
 .editor .edmarkers{margin-top:10px}
 .editor .edmarkers .edlabel{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
-.editor .edmarkers__chips{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 2px}
-.editor button.edmarkers__chip{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border:1px solid var(--line);border-radius:999px;background:#fff;color:var(--ink);font-size:12px;font-weight:500;line-height:1.2}
-.editor button.edmarkers__chip:hover{background:var(--hover)}
-.editor button.edmarkers__chip[aria-pressed=true]{border-color:var(--accent);background:var(--chip);color:var(--accent-strong);font-weight:600}
-.editor button.edmarkers__chip--new{border-style:dashed;color:var(--ink-2)}
+/* The sim's labels: chips with a small cross to take one off. */
+.editor .edmarkers__chips{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 6px;padding:0;list-style:none}
+.editor .edmarkers__chip{display:inline-flex;align-items:center;gap:5px;padding:3px 4px 3px 10px;border:1px solid var(--line);border-radius:999px;background:#fff;color:var(--ink);font-size:12px;font-weight:600;line-height:1.2}
+.editor button.edmarkers__x{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;padding:0;border:0;border-radius:50%;background:transparent;color:var(--ink-3)}
+.editor button.edmarkers__x:hover{background:var(--hover);color:var(--ink)}
 .editor .edmarkers__mark{font-size:13px;line-height:1}
+/* One field that suggests the board's labels, most used first, in the panel's flow. */
+.editor .edmarkers__combo{display:flex;flex-direction:column}
+.editor .edmarkers__input{width:100%}
+.editor .edmarkers__opts{margin:4px 0 0;padding:4px;list-style:none;border:1px solid var(--line);border-radius:8px;background:#fff}
+.editor .edmarkers__opt{display:flex;align-items:center;gap:7px;padding:6px 8px;border-radius:6px;font-size:12px;color:var(--ink);cursor:pointer}
+.editor .edmarkers__opt[aria-selected=true]{background:var(--chip)}
+.editor .edmarkers__opt--new{color:var(--ink-2)}
+.editor .edmarkers__opt svg{flex:none;width:13px;height:13px}
+.editor button.edmarkers__x svg{width:11px;height:11px}
+.editor .edmarkers__opt--new:not(:first-child){margin-top:2px;border-top:1px solid var(--line);border-radius:0 0 6px 6px}
+.editor .edmarkers__optname{flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
+.editor .edmarkers__count{flex:none;font-size:11px;color:var(--ink-3);font-variant-numeric:tabular-nums;white-space:nowrap}
+.editor .edmarkers__note{padding:5px 8px 3px;font-size:11px;color:var(--ink-3)}
 .editor .edmarkers__new,.editor .edmarkers__edit{display:flex;flex-direction:column;gap:6px;margin-top:6px;padding-top:8px;border-top:1px solid var(--line)}
 .editor label.edmarkers__field{display:flex;flex-direction:column;gap:2px;margin:0}
 .editor label.edmarkers__field>span{font-size:10px;color:#667;text-transform:uppercase;letter-spacing:.3px}
@@ -2452,7 +2470,7 @@ button.sheet-grab.sheet-grab.sheet-grab:focus-visible{outline:none;box-shadow:0 
 .editor button.edmarkers__add{padding:6px 12px;border:1px solid var(--chip-line);border-radius:6px;background:var(--chip);color:var(--accent-strong);font-size:12px;font-weight:600}
 .editor button.edmarkers__add:hover:not(:disabled){background:var(--hover)}
 .editor button.edmarkers__add:disabled{opacity:.45;cursor:default}
-@media (pointer:coarse){.editor .edmarkers__symbols button{width:36px;height:36px}.editor button.edmarkers__chip{min-height:36px}.editor button.edmarkers__bin{width:36px;height:36px}.editor button.edmarkers__done,.editor button.edmarkers__add{min-height:40px}}
+@media (pointer:coarse){.editor .edmarkers__symbols button{width:36px;height:36px}.editor .edmarkers__chip{min-height:36px}.editor button.edmarkers__x{width:30px;height:30px}.editor .edmarkers__opt{min-height:40px}.editor button.edmarkers__bin{width:36px;height:36px}.editor button.edmarkers__done,.editor button.edmarkers__add{min-height:40px}}
 .editor .edlinks__declare{flex:none;padding:3px 8px;border:1px solid var(--line);border-radius:999px;background:#fff;color:var(--ink-2);font-size:11px;font-weight:600;cursor:pointer}
 .editor .edlinks__declare:hover{background:var(--hover)}
 .editor .edlinks__declare[aria-pressed=true]{border-color:var(--accent);background:var(--chip);color:var(--accent-strong)}

@@ -340,7 +340,7 @@ export const SimNodeView = memo(function SimNodeView({
             fontWeight={700}
             fill="#1b2b3a"
             fontStyle={isPlannedSim(n) && !n.first.trim() ? 'italic' : undefined}
-            data-tip={roleTitle || offPlan || marks.length ? [offPlan, ...marks.map((m) => `${m.mark} ${m.label} (custom marker)`), roleTitle].filter(Boolean).join('\n') : undefined}
+            data-tip={roleTitle || offPlan || marks.length ? [offPlan, ...marks.map((m) => `${m.mark} ${m.label} (your label)`), roleTitle].filter(Boolean).join('\n') : undefined}
           >
             {offPlan && <tspan fill="#b45309">⚠ </tspan>}
             {marks.map((m, i) => (
