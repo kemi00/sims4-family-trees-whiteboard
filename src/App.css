@@ -824,8 +824,8 @@ svg{width:100%;height:100%;display:block;touch-action:none}
 .bloodline-banner .banner__alt.banner__list:hover{background:var(--accent-strong)}
 /* Ending a highlight is a quiet way out, never the button to press: grey,
    not blue (go on), not red (delete). The same Clear everywhere. */
-.bloodline-banner .banner__end{background:#fff;color:var(--ink-2);border-color:var(--line)}
-.bloodline-banner .banner__end:hover{background:var(--hover);color:var(--ink)}
+.bloodline-banner .banner__end{padding:0 6px;background:none;color:var(--ink-2);border-color:transparent}
+.bloodline-banner .banner__end:hover{background:none;color:var(--ink);text-decoration:underline}
 .bloodline-banner .highlight-banner__change + .banner__end,.bloodline-banner .banner__alt + .banner__end{margin-left:0}
 .family-banner .family-banner__scope + .banner__alt{margin-left:0}
 /*
@@ -1274,7 +1274,7 @@ svg{width:100%;height:100%;display:block;touch-action:none}
 .hlrow{display:grid;grid-template-columns:84px minmax(0,1fr);gap:8px;padding:9px 0;border-top:1px solid var(--line)}
 .hlrow:first-child{border-top:none;padding-top:4px}
 .hlrow__label{padding:6px 0 0 4px;font-size:11px;font-weight:700;line-height:1.25;color:var(--ink-3);letter-spacing:.02em}
-@media (pointer:coarse){.hlrow__label{padding-top:15px}.gpanel .hlsum .hlsum__clear{min-height:44px;margin:-12px -4px -12px 0;padding:0 4px}}
+@media (pointer:coarse){.hlrow__label{padding-top:15px}.gpanel .hlsum .hlsum__clear{min-height:44px;margin:-9px 0}}
 /* Household size: a range from the fewest to the most at home, with steppers. */
 .hlrange{display:flex;flex-direction:column;gap:7px;min-width:0}
 .hlrange__line{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
@@ -2153,12 +2153,14 @@ button.sheet-grab.sheet-grab.sheet-grab:focus-visible{outline:none;box-shadow:0 
 .node.dead.sel,.node.dead.msel,.node.dead.agehl{opacity:.85}
 
 /* ── highlight count: in the Highlight panel and on the board ──────────── */
-.hlsum{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 4px 4px;padding:7px 9px;border-radius:8px;background:var(--recess);font-size:12px;line-height:1.4;color:var(--ink)}
-.hlsum__acts{display:flex;flex:none;align-items:center;gap:12px}
-.gpanel .hlsum .hlsum__list{flex:none;height:26px;padding:0 12px;border:1px solid transparent;border-radius:var(--r-control);background:var(--accent);color:#fff;font-size:12px;font-weight:600;line-height:1}
+/* What the highlight picks, in full, with List and Clear on a line of their own under it. */
+.hlsum{display:flex;flex-direction:column;gap:8px;margin:0 4px 4px;padding:9px 12px;border-radius:8px;background:var(--recess);font-size:12px;line-height:1.4;color:var(--ink)}
+.hlsum__acts{display:flex;align-items:center;gap:6px}
+.gpanel .hlsum .hlsum__list{position:relative;flex:none;height:26px;padding:0 13px;border:0;border-radius:999px;background:var(--accent);color:#fff;font-size:12px;font-weight:600;line-height:1}
 .gpanel .hlsum .hlsum__list:hover{background:var(--accent-strong)}
-@media (pointer:coarse){.gpanel .hlsum .hlsum__list{height:36px;padding:0 14px}}
-.gpanel .hlsum .hlsum__clear{flex:none;padding:0;border:0;background:none;color:var(--ink-2);font-size:12px;font-weight:600;line-height:1.4}
+/* A finger gets 44px around the pill, which keeps its size. */
+@media (pointer:coarse){.gpanel .hlsum .hlsum__list::after{content:'';position:absolute;inset:-9px -3px}}
+.gpanel .hlsum .hlsum__clear{flex:none;padding:0 8px;border:0;background:none;color:var(--ink-2);font-size:12px;font-weight:600;line-height:26px}
 .gpanel .hlsum .hlsum__clear:hover{background:none;color:var(--ink);text-decoration:underline}
 .hlsum b{color:#3d2f00}
 .hlsum__of{color:var(--ink-3)}
