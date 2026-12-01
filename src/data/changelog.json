@@ -1,6 +1,11 @@
 {
  "entries": [
   {
+   "sha": "b9fc6e0",
+   "date": "2026-12-01",
+   "text": "Lines no longer run along each other or behind cards, wherever you drag your sims: two partner lines out of one card fan out, each with its own way."
+  },
+  {
    "sha": "76c3ee8",
    "date": "2026-12-01",
    "text": "By generation, partners a generation or more apart meet at the sides of their cards, never at the bottom of one."
