@@ -206,6 +206,22 @@ const CW = CARD_MIN_W / STEP_X;
 export const PARTNER_GAP = 100;
 /** From one partner's column to the next's, in columns. */
 const PARTNER_STEP = 1 + (PARTNER_GAP - COL_GAP) / STEP_X;
+/**
+ * Partners in different rows meet at their cards' sides, never at a card's
+ * foot (user, Dec 1): the line leaves the upper one's side, runs down
+ * CROSS_RISE out from it, and on into the lower one's side, their ring
+ * midway along that stretch (PARTNER_GAP − CROSS_RISE, 80px). They stand
+ * PARTNER_STEP apart like partners in one row: wider moved whole families
+ * about and crossed more lines.
+ */
+export const CROSS_RISE = 20;
+/**
+ * Where the line between partners in different rows runs down, in columns:
+ * CROSS_RISE out from the upper one's side facing the lower one.
+ */
+function riseAt(upperOff: number, lowerOff: number): number {
+  return lowerOff > upperOff ? upperOff + CW + CROSS_RISE / STEP_X : upperOff - CROSS_RISE / STEP_X;
+}
 const EPS = 1e-6;
 
 /** Families: sims joined by parents, partners or siblings, each a list of ids. */
@@ -303,16 +319,16 @@ const COPARENT_RANK = 3;
 
 /**
  * Where the line between two partners side by side starts its children's
- * stem, in columns from the left: between their cards in one row; else on
- * the line from the lower one's side to under the upper one.
+ * stem, in columns from the left: between their cards in one row; else
+ * midway along the stretch into the lower one's side (see CROSS_RISE).
  */
 function ringAt(a: Member, b: Member): number {
   const [l, r] = a.off < b.off ? [a, b] : [b, a];
   // Midway between the left card's right edge and the right card's left edge.
   if (l.row === r.row) return (l.off + CW + r.off) / 2;
   const [lo, upper] = l.row > r.row ? [l, r] : [r, l];
-  const from = lo.off < upper.off ? lo.off + CW : lo.off;
-  return (from + upper.off + CW / 2) / 2;
+  const side = lo.off < upper.off ? lo.off + CW : lo.off;
+  return (side + riseAt(upper.off, lo.off)) / 2;
 }
 
 /**
@@ -349,9 +365,10 @@ function layTrees(
   /**
    * Co-parents with a family of their own who joined a host's line beside
    * another partner (`host`): their family stands over them there, and may
-   * push the host's children away (see generationLayout).
+   * push the children of anyone in that line (`line`) away (see
+   * generationLayout).
    */
-  coparents: { id: string; host: string; key: string }[];
+  coparents: { id: string; host: string; key: string; line: string[] }[];
 } {
   const byId = new Map(sims.map((n) => [n.id, n]));
   const ids = new Set(byId.keys());
@@ -713,15 +730,21 @@ function layTrees(
       fill(own, m.row, o, o + 1);
       own.col.set(m.id, o);
     }
-    // A partner in another row: the place under (or over) them, beside their partner, stays free for the line.
+    // A partner in another row: the column their line runs down beside the upper one stays free, in
+    // every row it passes, and so does the stretch into the lower one's side (see CROSS_RISE).
+    const g = CROSS_RISE / STEP_X;
     for (let i = 0; i + 1 < u.members.length; i++) {
       const a = u.members[i]!;
       const b = u.members[i + 1]!;
       if (a.row === b.row || !adjacent(a.id, b.id)) continue;
       const [upper, lower] = a.row < b.row ? [a, b] : [b, a];
       const uo = offOf.get(upper.id)!;
-      for (let r = upper.row + 1; r <= lower.row; r++) fill(own, r, uo, uo + 1);
-      own.runs.push({ x: uo + CW / 2, from: upper.row, to: lower.row });
+      const lo = offOf.get(lower.id)!;
+      const x = riseAt(uo, lo);
+      for (let r = upper.row; r < lower.row; r++) fill(own, r, x - g, x + g);
+      if (lo > uo) fill(own, lower.row, x - g, lo);
+      else fill(own, lower.row, lo + 1, x + g);
+      own.runs.push({ x, from: upper.row, to: lower.row });
     }
     // A sim who married in: their parents' family stands over them, its place for them on them; where
     // that takes a place the couple has, it moves out (away from the partner, where their siblings
@@ -940,7 +963,9 @@ function layTrees(
   }
   for (const s of siblings) for (const id of s.edgeIds) drawn.add(id);
   const guests = [...guestGhosts.keys()].filter((sim) => hasPar(attach.get(sim)!)).map((id) => ({ id, key: coupleKey(id, attach.get(id)!) }));
-  return { shapes, links: { couples, siblings, drawn, groups: [...groupBy.values()], fromBadge }, ghosts, grafted, guests, coparents };
+  // Each co-parent with the line of partners they joined.
+  const joined = coparents.map((c) => ({ ...c, line: (unitOf.get(c.host)?.members ?? []).map((m) => m.id) }));
+  return { shapes, links: { couples, siblings, drawn, groups: [...groupBy.values()], fromBadge }, ghosts, grafted, guests, coparents: joined };
 }
 
 /**
@@ -1060,16 +1085,17 @@ export function generationLayout(
   }
   // A co-parent whose family stands over them inside another's line can push that line's children
   // far from their parents: Tybalt Capp's family, over him beside Judith Ward, took the row her and
-  // Thorne Bailey's children stand in, and they stood past it, 3,000px away. Where a parent of the
-  // two has a child that far, the co-parent is tried standing with their own family instead (the
-  // child then hanging from the couple's badge), kept when the children stand nearer their parents
-  // for it. Where their family stands clear of the line's children (a secret lover's mother over
-  // her), nothing is that far and they stay beside each other.
+  // Thorne Bailey's children stand in, and they stood past it, 3,000px away. Where anyone in the
+  // line has a child that far (Orange Bailey-Moon, Thorne's son with his wife), the co-parent is
+  // tried standing with their own family instead (the child then hanging from the couple's
+  // badge), kept when the children stand nearer their parents for it. Where their family stands
+  // clear of the line's children (a secret lover's mother over her), nothing is that far and they
+  // stay beside each other.
   const kidsOf = new Map<string, string[]>();
   for (const [kid, ps] of parentCols) for (const p of ps) kidsOf.set(p, [...(kidsOf.get(p) ?? []), kid]);
   const strayed = (col: ReadonlyMap<string, number>, ids: readonly string[]) =>
     ids.some((p) => (kidsOf.get(p) ?? []).some((k) => off(col, k) > FAR_GUEST));
-  const loose = best.coparents.filter((c) => strayed(best.col, [c.id, c.host])).slice(0, MAX_SWAP_TRIES);
+  const loose = best.coparents.filter((c) => strayed(best.col, [c.id, ...c.line])).slice(0, MAX_SWAP_TRIES);
   if (loose.length) {
     let least = spread(best.col);
     const apart = new Set<string>();

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { PARTNER_GAP, familyTreeOf, genRailLines, genRailShown, generationLayout, generations, hadLife } from './generationView.ts';
+import { CROSS_RISE, PARTNER_GAP, familyTreeOf, genRailLines, genRailShown, generationLayout, generations, hadLife } from './generationView.ts';
 import { CARD_MIN_W } from './constants.ts';
 import { genTreeEdges, partnerVerts } from './genTreeLines.ts';
 import { hopD } from './routing.ts';
@@ -196,18 +196,26 @@ describe('generations', () => {
     assert.equal(laid.length, all.length);
   });
 
-  it('keeps a married-in partner in their own row, beside their partner, the place under them free', () => {
+  it('keeps a married-in partner in their own row beside their partner, their line meeting both at the sides (user, Dec 1)', () => {
     // Arnessa → Hector; Hector marries Hilary (no parents: Gen 1); their children Greta and Jace; Tybalt's two beside them.
     const fam = ['Arnessa', 'Hector', 'Hilary', 'Greta', 'Jace', 'Tybalt', 'Beatrice', 'Celeste'].map((id) => sim(id));
     const e = [parent('Arnessa', 'Hector'), wed('Hector', 'Hilary'), parent('Hector', 'Greta'), parent('Hilary', 'Greta'), parent('Hector', 'Jace'), parent('Hilary', 'Jace'), parent('Tybalt', 'Beatrice'), parent('Tybalt', 'Celeste')];
-    const { behind, crossings, shared, laid } = lineFaults(fam, e);
+    const { behind, crossings, shared, laid, data } = lineFaults(fam, e);
     assert.equal(laid.Hilary!.y, laid.Arnessa!.y, 'Hilary stays in Gen 1');
     assert.ok(laid.Hector!.y > laid.Hilary!.y);
     assert.equal(Math.abs(laid.Hilary!.x - laid.Hector!.x), PARTNERS, 'in the column next to Hector');
-    assert.ok(!Object.values(laid).some((n) => n.y === laid.Hector!.y && n.id !== 'Hector' && Math.abs(n.x - laid.Hilary!.x) < 240), 'the place under her stays free');
-    // Their children centred under the badge on the line between them.
-    const ring = (laid.Hector!.x + 200 + laid.Hilary!.x + 100) / 2;
-    assert.ok(Math.abs((laid.Greta!.x + laid.Jace!.x) / 2 + 100 - ring) < 1);
+    // Out of Hilary's side, down beside her, and into Hector's side: into neither card's foot.
+    const pts = data.unions.find((u) => u.a === 'Hector' && u.b === 'Hilary')!.pts.split(' ').map((q) => q.split(',').map(Number) as P);
+    const [first, last] = [pts[0]!, pts[pts.length - 1]!];
+    const [lower, upper] = Math.abs(first[1] - (laid.Hector!.y + laid.Hector!.h / 2)) < 0.5 ? [first, last] : [last, first];
+    const left = laid.Hector!.x < laid.Hilary!.x;
+    assert.deepEqual(lower, [left ? laid.Hector!.x + laid.Hector!.w : laid.Hector!.x, laid.Hector!.y + laid.Hector!.h / 2], 'into Hector’s side');
+    assert.deepEqual(upper, [left ? laid.Hilary!.x : laid.Hilary!.x + laid.Hilary!.w, laid.Hilary!.y + laid.Hilary!.h / 2], 'into Hilary’s side');
+    assert.ok(!pts.some(([, y]) => Math.abs(y - (laid.Hilary!.y + laid.Hilary!.h)) < 0.5), 'never into the foot of her card');
+    // Their children centred under the badge, midway along the stretch into Hector's side.
+    const x = left ? laid.Hilary!.x - CROSS_RISE : laid.Hilary!.x + 200 + CROSS_RISE;
+    const ring = ((left ? laid.Hector!.x + 200 : laid.Hector!.x) + x) / 2;
+    assert.ok(Math.abs((laid.Greta!.x + laid.Jace!.x) / 2 + 100 - ring) < 1, `children under the ring at ${ring}`);
     assert.deepEqual({ behind, crossings, shared }, { behind: 0, crossings: 0, shared: 0 });
   });
 
