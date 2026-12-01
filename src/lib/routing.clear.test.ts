@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { computeEdgeRenderData, RouteCache } from './routing.ts';
 import { treeObstacles } from './genTreeLines.ts';
-import type { Edge, Point, Rect, ShowToggles, SimNode } from '../types/whiteboard.ts';
+import type { Edge, Group, Point, Rect, ShowToggles, SimNode } from '../types/whiteboard.ts';
 
 function card(partial: Partial<SimNode> & Pick<SimNode, 'id' | 'x' | 'y'>): SimNode {
   return {
@@ -94,5 +94,37 @@ describe('lines kept off cards', () => {
     const moved = route(nodes, edges, treeObstacles(stem)).unions[0]!;
     assert.ok(Math.abs(moved.rx - free.rx) >= 22, `pill at ${moved.rx}, the line at ${free.rx}`);
     assert.deepEqual(behind(parse(moved.pts), nodes), []);
+  });
+});
+
+describe('long lines between worlds kept off cards', () => {
+  const group = (world: string, hh: string): Group => ({ gid: `${world}||${hh}`, hh, world, nb: '', color: '#888', x: 0, y: 0, w: 0, h: 0 });
+  const inWorld = (world: string, hh: string, n: Partial<SimNode> & Pick<SimNode, 'id' | 'x' | 'y'>) =>
+    card({ ...n, world, oworld: world, hh, ohh: hh, gid: `${world}||${hh}` });
+
+  it('goes round a world full of sims, not straight behind them (user, Dec 1)', () => {
+    // Kristopher Volkov's line to Rory Oaklow crossed the whole board: too
+    // many cards between them for the grid search, which gave up, and the
+    // line ran straight behind seven cards.
+    const parent = inWorld('Moonwood Mill', 'Volkov', { id: 'kristopher', x: 0, y: 0 });
+    const child = inWorld('Not in any world', 'Oaklow', { id: 'rory', x: 20000, y: 700 });
+    // A world in between, its sims standing every which way.
+    const crowd = Array.from({ length: 450 }, (_, i) =>
+      inWorld('Del Sol Valley', 'Crowd', { id: `c${i}`, x: 2000 + i * 35, y: -1500 + ((i * 137) % 5000) }),
+    );
+    const nodes = [parent, child, ...crowd];
+    const groups = [group('Moonwood Mill', 'Volkov'), group('Not in any world', 'Oaklow'), group('Del Sol Valley', 'Crowd')];
+    const out = computeEdgeRenderData({
+      nodes,
+      edges: [{ id: 'p', a: 'kristopher', b: 'rory', type: 'parent' } as Edge],
+      groups,
+      show: { ...show, groups: true, worlds: true },
+      packVis: () => true,
+      fastRoute: false,
+      cache: new RouteCache(),
+    });
+    const lines = out.blood.filter((b) => b.ids.includes('p'));
+    assert.ok(lines.length > 0);
+    for (const b of lines) assert.deepEqual(behind(b.pts, nodes), [], JSON.stringify(b.pts));
   });
 });

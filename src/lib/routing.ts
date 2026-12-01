@@ -14,12 +14,14 @@ import {
   TILE,
   UNION_MIN_GAP,
 } from './constants.ts';
+import { bucketNodes } from './nodeIndex.ts';
 import { householdChrome, type HouseholdChrome } from './tiles.ts';
 import {
   buildRects,
   ptsClear,
   segClear,
   unionGeom,
+  worldFrame,
 } from './geometry.ts';
 import { isUserE, simplify, uKey } from './utils.ts';
 import type {
@@ -111,6 +113,11 @@ export interface RoutingContext {
    * tree's own), by band: a partner line's pill never sits on one.
    */
   marks?: Record<number, Rect[]>;
+  /**
+   * Each world's box, everything in it inside (RGAP round its frame): a line
+   * too long for the grid search goes round whole worlds (frameRoute).
+   */
+  frames?: Rect[];
 }
 
 type Box = { l: number; t: number; r: number; b: number };
@@ -315,8 +322,33 @@ export function orthPath(
   return (
     astar(p0, p1, ex, ctx, 10) ||
     astar(p0, p1, ex, ctx, 1) ||
+    frameRoute(p0, p1, ex, ctx) ||
     simplify(tries[0]!)
   );
+}
+
+/**
+ * A line the grid search can't take, too long for its grid (one world's
+ * sims to another's across the board, user Dec 1: Kristopher Volkov's to
+ * Rory Oaklow ran straight behind seven cards): searched again with every
+ * world it neither leaves nor enters as one box, so it runs in the gaps
+ * between worlds and goes round the cards only in its own two. Null when
+ * that finds no way clear of every card either.
+ */
+function frameRoute(p0: Point, p1: Point, ex: Set<string>, ctx: RoutingContext): Point[] | null {
+  const frames = ctx.frames;
+  if (!frames?.length) return null;
+  const within = (f: Rect, x: number, y: number) => x > f.l && x < f.r && y > f.t && y < f.b;
+  const ends = new Set(frames.filter((f) => within(f, p0[0], p0[1]) || within(f, p1[0], p1[1])));
+  const shut = frames.filter((f) => !ends.has(f));
+  const rects = [
+    ...shut,
+    // What stands in a world it goes round is in that world's box.
+    ...ctx.rects.filter((r) => !shut.some((f) => r.l >= f.l && r.r <= f.r && r.t >= f.t && r.b <= f.b)),
+  ];
+  const sub: RoutingContext = { rects, rbands: {}, fastRoute: false, ...(ctx.probe ? { probe: ctx.probe } : {}) };
+  const path = astar(p0, p1, ex, sub, 10) || astar(p0, p1, ex, sub, 1);
+  return path && clearPts(ctx, path, ex) ? path : null;
 }
 
 /**
@@ -1842,7 +1874,17 @@ export function computeEdgeRenderData(
     for (const r of around.marks) band(marks, r);
   }
 
-  const ctx: RoutingContext = { rects: RECTS, rbands: RBANDS, fastRoute, ...(marks ? { marks } : {}) };
+  // Each world's box, for the lines too long to search round every card.
+  const frames: Rect[] = [];
+  if (groups.length) {
+    const buckets = bucketNodes(nodes);
+    for (const w of new Set(nodes.filter(packVis).map((n) => n.world))) {
+      const f = worldFrame(w, nodes, groups, packVis, buckets);
+      if (f) frames.push({ l: f.l - RGAP, t: f.t - RGAP, r: f.r + RGAP, b: f.b + RGAP, id: `__f_${w}` });
+    }
+  }
+
+  const ctx: RoutingContext = { rects: RECTS, rbands: RBANDS, fastRoute, ...(marks ? { marks } : {}), ...(frames.length ? { frames } : {}) };
   const cache = input.cache;
 
   // Which family links show is decided before routing (linksInView).
