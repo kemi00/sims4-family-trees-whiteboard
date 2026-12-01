@@ -65,6 +65,8 @@ export function SelectionBar({
   const open = form === 'move';
   const setOpen = (on: boolean | ((was: boolean) => boolean)) => setForm((f) => ((typeof on === 'function' ? on(f === 'move') : on) ? 'move' : f === 'move' ? null : f));
   const count = sims.length;
+  // A touch screen taps, in the tip's words.
+  const touch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
   const key = sims.map((n) => n.id).join(',');
   // A different pick starts with the forms closed; labelling keeps its picker
   // open, as the same sims stay picked.
@@ -166,8 +168,9 @@ export function SelectionBar({
       )}
       {!form && !households && (
         <p className="selbar__tip">
-          {selectMode ? 'Click' : 'Shift-click'} a sim to add or remove them.
-          Drag the selected cards to move them.
+          {touch
+            ? 'Tap a sim to add or remove them. Drag the selected cards to move them.'
+            : `${selectMode ? 'Click' : 'Shift-click'} a sim to add or remove them. Drag the selected cards to move them.`}
         </p>
       )}
     </div>

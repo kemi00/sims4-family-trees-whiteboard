@@ -221,7 +221,7 @@ export const SimNodeView = memo(function SimNodeView({
   const role = n.dynastyRole ? DYNASTY_ROLES[n.dynastyRole] : null;
   const shownName = nameWithNick(n);
   const marks = markerDefs ? markersOf(n, markerDefs) : [];
-  const markText = marks.map((m) => m.mark).join('');
+  const markText = marks.map((m) => m.mark).join('\u2009');
   const name = `${offPlan ? '⚠ ' : ''}${markText ? markText + ' ' : ''}${role ? role.mark + ' ' : ''}${shownName}`;
   const stage = isPlannedSim(n) && n.age === NOT_YET_AGE && notYet ? notYet : n.age;
   // The name stops short of the corner badges; a long one (a crown and
@@ -345,7 +345,8 @@ export const SimNodeView = memo(function SimNodeView({
             {offPlan && <tspan fill="#b45309">⚠ </tspan>}
             {marks.map((m, i) => (
               <tspan key={m.id} fill={markerColor(m.mark)}>
-                {i === marks.length - 1 ? `${m.mark} ` : m.mark}
+                {/* A thin space between symbols, so two labels don't run together. */}
+                {i === marks.length - 1 ? `${m.mark} ` : `${m.mark}\u2009`}
               </tspan>
             ))}
             {role && <tspan fillOpacity={rolePlanned ? 0.4 : undefined}>{role.mark} </tspan>}

@@ -3,7 +3,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { growHousehold, landMovedCards, type Box as LandBox } from '../lib/landing.ts';
 import { linkStep, named } from '../lib/undoNames.ts';
 import seedData from '../data/whiteboard.json';
-import { ADDED_HOUSEHOLD, AGES_H, CARD_H, DECEASED_STATE, DYNASTY_ROLES, FOCUS_SIM_K, hiLabelChip, householdChipRange, labelOfChip, NOT_IN_WORLD, STATUS_FLASH_MS, TILE, UEDIT, ZOOM_MAX, ZOOM_MIN } from '../lib/constants.ts';
+import { ADDED_HOUSEHOLD, AGES_H, CARD_H, DECEASED_STATE, DYNASTY_ROLES, FOCUS_SIM_K, hiLabelChip, householdChipRange, labelOfChip, NOT_IN_WORLD, selectModeTip, STATUS_FLASH_MS, TILE, UEDIT, ZOOM_MAX, ZOOM_MIN } from '../lib/constants.ts';
 import { freeLotsIn, homeLotFields, householdLots, lotKey, lotPick, saveLotCatalog, vacantLotsIn, type GameLot } from '../lib/places.ts';
 import { choiceWorld, householdsOverLimit, readHouseholdLimit, writeHouseholdLimit, type HomeChoice } from '../lib/whereTheyLive.ts';
 import { frameWithLots, lotBoxCols, placeLotBoxes } from '../lib/lotBoxes.ts';
@@ -1855,9 +1855,7 @@ export function useWhiteboard() {
       setConnSrc(null);
       setConnectMenu(null);
       setInfantHouseMenu(null);
-      setStatus(
-        'Select is on: click Sims one by one, or drag a box around Sims, households or worlds. Drag them to move them. Hold Space to move around.',
-      );
+      setStatus(selectModeTip());
     } else {
       setStatus('');
     }
@@ -1871,7 +1869,7 @@ export function useWhiteboard() {
     setInfantHouseMenu(null);
     setStatus(
       connectMode ? 'Connect: click the FIRST sim' : selectMode
-        ? 'Select is on: click Sims one by one, or drag a box around Sims, households or worlds. Drag them to move them. Hold Space to move around.'
+        ? selectModeTip()
         : '',
     );
   }, [connectMode, selectMode]);

@@ -423,3 +423,13 @@ export const EDGE_SEL_SCREEN_PX = 5;
  * zoomed out, it stays as easy to see and tap as its bold line.
  */
 export const SEL_BADGE_MIN_SCREEN_PX = 28;
+
+/**
+ * The board's message while Select is on, kept to a line: a touch screen
+ * taps, a mouse clicks or drags a box and holds Space to move around. The
+ * selection bar says the rest once sims are picked.
+ */
+export function selectModeTip(): string {
+  const touch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+  return touch ? 'Select is on: tap sims to pick them' : 'Select is on: click sims or drag a box around them. Hold Space to move around.';
+}

@@ -1,6 +1,16 @@
 {
  "entries": [
   {
+   "sha": "4fd2bb3",
+   "date": "2026-12-01",
+   "text": "A sim with more than one label shows their symbols a little apart on the card, so they no longer run together."
+  },
+  {
+   "sha": "5565cd3",
+   "date": "2026-12-01",
+   "text": "On a phone, turning on Select shows one short line, \u201cSelect is on: tap sims to pick them\u201d, instead of a big message over the top of the board, and it makes way for the selection bar once you pick sims. The selection bar\u2019s buttons fit on one row."
+  },
+  {
    "sha": "92fde89",
    "date": "2026-12-01",
    "text": "Labels have a panel of their own: rename a label or change its symbol and every sim with it changes at once, and renaming one to a name you already have offers to merge them. Label many sims at once from the selection bar, or everyone in a highlight\u2019s list with Label all. There are now 16 symbols to choose from, with a square, a note, a cross and a flag."
