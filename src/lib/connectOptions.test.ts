@@ -72,6 +72,18 @@ describe('connectOptions', () => {
   });
 });
 
+describe('connectOptions for pets', () => {
+  const pet = (id: string, species: string) => ({ ...sim(id, 'Adult'), species });
+  it('says two pets of a kind are family only, and why a pet and a sim aren’t', () => {
+    const dogs = connectOptions({ a: pet('Rex', 'Dog'), b: pet('Fido', 'Dog'), edges: [] });
+    assert.equal(dogs.pets, true);
+    assert.equal(dogs.notKin, null);
+    assert.equal(connectOptions({ a: star, b: agora, edges: [] }).pets, false);
+    const mixed = connectOptions({ a: pet('Rex', 'Dog'), b: star, edges: [] });
+    assert.equal(mixed.notKin, 'Pets are family only to pets of their kind');
+  });
+});
+
 describe('connectOptions without Royalty & Legacy', () => {
   it('leaves out secret lovers and secret parents', () => {
     const choices = connectOptions({ a: star, b: agora, edges: [], secrets: false })

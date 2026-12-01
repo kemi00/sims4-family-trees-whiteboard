@@ -31,7 +31,14 @@ export function connectOptions(opts: {
   hideSibling?: boolean;
   /** Secret lovers and secret parents come with Royalty & Legacy: false leaves them out. */
   secrets?: boolean;
-}): { now: string | null; sections: ConnectSection[] } {
+}): {
+  now: string | null;
+  sections: ConnectSection[];
+  /** Two pets of a kind: family only, with no secrets or adoption. */
+  pets: boolean;
+  /** Why the two can't be family at all (a pet and a sim, or pets of two kinds): only Other link is left. */
+  notKin: string | null;
+} {
   const { a, b, edges } = opts;
   const pair = uKey(a.id, b.id);
   const between = edges.filter((e) => uKey(e.a, e.b) === pair);
@@ -144,6 +151,8 @@ export function connectOptions(opts: {
   const offered = (o: ConnectOption) => opts.secrets !== false || !SECRET_CHOICES.has(o.choice);
   return {
     now,
+    pets,
+    notKin,
     sections: [
       { title: 'Couple', options: couple.filter(offered).map(petRule) },
       { title: 'Family', options: family.filter(offered).map(petRule) },

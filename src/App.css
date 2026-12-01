@@ -1293,13 +1293,6 @@ svg{width:100%;height:100%;display:block;touch-action:none}
 .menu button:where(:not(.iconbtn)):hover{background:#e7eefb}
 .menu button:disabled{opacity:.6;cursor:not-allowed}
 .menu button:disabled:hover{background:#f5f6f8}
-.menu__why{display:block;margin-top:3px;font-size:11px;font-weight:400;color:#6b7684}
-.menu__section{margin:8px 4px 2px;font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#7a8594}
-/* Connect: who, and where the two stand now ("married · divorce planned"). */
-.menu__pair{padding:2px 4px;font-size:10.5px;color:var(--ink-3)}
-.menu__now{color:var(--ink-2);font-weight:600}
-.menu .menu__cancel{color:var(--danger)}
-.menu .menu__cancel:hover{background:var(--danger-soft)}
 /* The ＋ menu's two kinds of child: a new sim, or one to adopt. */
 .menu .cmenu__pick{display:flex;flex-direction:column;align-items:flex-start;gap:2px;margin:4px 0;padding:9px 10px;border:1px solid var(--rule);border-radius:var(--r-control);background:#fff}
 .menu .cmenu__pick:hover:not(:disabled){background:var(--hover);border-color:var(--accent)}
@@ -1308,6 +1301,55 @@ svg{width:100%;height:100%;display:block;touch-action:none}
 .cmenu__sub{font-size:11px;font-weight:400;color:var(--ink-2)}
 .menu .cmenu__pick[aria-checked=true]{background:var(--accent-soft);border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
 .menu .cmenu__pick[aria-checked=true]:hover{background:var(--accent-soft-hi)}
+/* The ＋'s New baby: the step that plans, filled blue. */
+.menu .cmenu__pick--new{background:var(--accent);border-color:var(--accent)}
+.menu .cmenu__pick--new:hover:not(:disabled){background:var(--accent-strong);border-color:var(--accent-strong)}
+.menu .cmenu__pick--new .cmenu__title{display:flex;align-items:center;gap:6px;color:#fff}
+.cmenu__pick--new .cmenu__title svg{flex:none;width:13px;height:13px}
+.menu .cmenu__pick--new .cmenu__sub{color:var(--accent-soft-hi)}
+/* A card's ＋, its other parent: No one yet beside Pick a sim, or the one picked with a way to take them off. */
+.pmenu__kinds.cmenu__others{margin:0 0 6px}
+.menu .cmenu__others .pmenu__kind{display:flex;align-items:center;justify-content:center;gap:5px}
+.cmenu__others .cmenu__none{padding:5px 8px;border-radius:6px;background:#fff;color:var(--ink);font-size:11.5px;font-weight:600;text-align:center;box-shadow:0 1px 2px #1b2b3a1f}
+.cmenu__others svg{width:12px;height:12px}
+.cmenu__other{display:inline-flex;align-items:center;gap:4px;max-width:100%;box-sizing:border-box;margin:0 0 6px;padding:2px 2px 2px 10px;border:1px solid var(--accent);border-radius:999px;background:var(--accent-soft);color:var(--accent-strong);font-size:12px;font-weight:600}
+.menu .cmenu__drop{display:flex;align-items:center;justify-content:center;flex:none;width:24px;height:24px;margin:0;padding:0;border-radius:50%;background:transparent;color:var(--accent-strong)}
+.menu .cmenu__drop:hover{background:var(--accent-soft-hi)}
+.cmenu__drop svg{width:12px;height:12px}
+@media (pointer:coarse){.menu .cmenu__drop{width:32px;height:32px}}
+/* Connect's menu: tiles that show what each link draws, switches for secret and adopted, then A child together. */
+.menu.pmenu.cnx{width:344px}
+.cnx__head{align-items:flex-start;margin:0}
+.cnx__pair{font-size:13px;line-height:1.35;font-weight:600}
+.cnx__name{color:var(--name)}
+.cnx__now{margin:1px 2px 0;font-size:11.5px;color:var(--ink-2)}
+.cnx__label{margin:12px 2px 5px;font-size:11.5px;font-weight:600;color:var(--ink-2)}
+.cnx__tiles{display:grid;gap:6px}
+.menu .cnx__tile{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:4px;min-width:0;margin:0;padding:8px 4px 7px;border:1px solid var(--rule);border-radius:var(--r-control);background:#fff;color:var(--ink);font-size:11.5px;font-weight:600;line-height:1.25;text-align:center;overflow-wrap:anywhere}
+.menu .cnx__tile:hover{background:var(--hover);border-color:var(--accent)}
+.menu .cnx__tile:focus-visible{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-ring)}
+.menu .cnx__tile[aria-disabled=true]{background:var(--chip);border-color:var(--line);color:var(--ink-3);cursor:not-allowed}
+.menu .cnx__tile[aria-disabled=true] .linkmark{opacity:.4}
+.menu .linkmark{display:block;flex:none;width:26px;height:15px;overflow:visible}
+.cnx__switches{display:flex;flex-wrap:wrap;gap:4px 14px;margin:6px 0 0}
+.menu .cnx__switch{display:flex;align-items:center;gap:7px;width:auto;margin:0;padding:5px 4px;background:none;color:var(--ink-2);font-size:12px;font-weight:600}
+.menu .cnx__switch:hover{background:none;color:var(--ink)}
+.cnx__why{display:flex;flex-direction:column;gap:2px;margin:6px 2px 0;font-size:11px;line-height:1.4;color:var(--ink-2)}
+.menu .cnx__together{display:flex;align-items:center;justify-content:flex-start;gap:10px;margin:12px 0 0;padding:9px 10px;border:1px solid var(--rule);border-radius:var(--r-control);background:#fff;color:var(--ink)}
+.menu .cnx__together:hover{background:var(--hover);border-color:var(--accent)}
+.cnx__text{display:flex;flex-direction:column;gap:1px;flex:1;min-width:0}
+.cnx__title{font-size:12.5px;font-weight:700;color:inherit}
+.cnx__sub{font-size:11px;font-weight:400;line-height:1.35;color:var(--ink-2)}
+.cnx__go{flex:none;width:14px;height:14px;color:var(--ink-3)}
+.menu .cnx__other{display:flex;align-items:center;justify-content:flex-start;gap:10px;margin:4px 0 0;padding:7px 10px;border-radius:var(--r-control);background:none;color:var(--ink-2);font-size:12px;font-weight:600}
+.menu .cnx__other:hover{background:var(--hover);color:var(--ink)}
+.menu .cnx__new{display:flex;align-items:center;justify-content:flex-start;gap:10px;margin:10px 0 0;padding:9px 10px;border:1px solid var(--accent);border-radius:var(--r-control);background:var(--accent);color:#fff}
+.menu .cnx__new:hover{background:var(--accent-strong);border-color:var(--accent-strong)}
+.menu .cnx__new .cnx__sub{color:var(--accent-soft-hi)}
+.menu .cnx__new > svg{flex:none;width:16px;height:16px}
+.cnx .pmenu__search{margin-top:2px}
+.cnx .pmenu__list{margin-top:6px}
+@media (pointer:coarse){.menu .cnx__switch{min-height:44px;padding:0 4px}.menu .cnx__tile{min-height:52px}}
 .addmenu__label{display:block;margin:6px 2px 4px;font-size:11px;font-weight:700;color:var(--ink-3)}
 .pmenu__kinds.addmenu__choices{display:flex;flex-wrap:wrap}
 .menu .addmenu__choices .pmenu__kind{flex:1 0 auto;width:auto;justify-content:center}

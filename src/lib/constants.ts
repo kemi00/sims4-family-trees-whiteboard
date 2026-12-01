@@ -5,7 +5,7 @@ export const COL = {
   custom: '#2b7de0',
 } as const;
 
-/** Same glyphs as Connect / the legend — used in the connection log too. */
+/** Each link's glyph, for the connection log and link labels. */
 export const LINK_MARK = {
   marriage: '⚭',
   romance: '❤',

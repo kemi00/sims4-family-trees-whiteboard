@@ -270,10 +270,11 @@ export function Hint({ introReady = false, iconSlot }: Props) {
           <h3 className="hint__heading">Add children</h3>
           <p className="hint__body">
             Tap a couple’s ring or heart on the board, then <b>+</b>, to add a
-            baby. For a baby with one parent, tap the Sim, then the <b>+</b>
-            under their card. Or tap a ring/heart link, then a Sim, to make that Sim the
-            child of both partners. For two Sims who had a child without being
-            a couple, pick <b>Co-parents</b> in Connect, then tap the child.
+            baby. For a baby of one Sim, tap them, then the <b>+</b> under their
+            card; pick the <b>Other parent</b> there for two Sims who aren’t a
+            couple. Or tap a ring/heart link, then a Sim, to make that Sim the
+            child of both partners. In Connect, <b>A child together</b> plans a
+            new baby of any two Sims, or makes a Sim on the board their child.
           </p>
         </section>
 

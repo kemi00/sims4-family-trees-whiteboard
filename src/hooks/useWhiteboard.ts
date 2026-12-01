@@ -111,7 +111,7 @@ import {
   lotsBaseKey,
 } from '../lib/layout.ts';
 import { householdChrome, snapNodesToTiles, tileSnapOrigin } from '../lib/tiles.ts';
-import type { ChildChoice } from '../lib/childParents.ts';
+import { canParent, type ChildChoice } from '../lib/childParents.ts';
 import { holdUntouchedCards } from '../lib/holdLayout.ts';
 import { BLOODLINE_REACHES, bloodlineOf, type BloodlineReach } from '../lib/bloodline.ts';
 import { hasNoHome, livesApart } from '../lib/partners.ts';
@@ -224,6 +224,8 @@ export type ConnectMenuState = {
   x: number;
   y: number;
   linked?: TogetherChoice;
+  /** "A child together" is open: their child to pick, or a new baby. */
+  together?: true;
 };
 
 /** The partner menu: whose, the side clicked, where it opens, the link, and a partner picked by name. */
@@ -249,13 +251,19 @@ export type ChildMenuState = {
   x: number;
   y: number;
   entryStep: 'choose' | 'adopt';
-  step: 'choose' | 'adopt' | 'move';
+  /** 'parent': finding the other parent, from a card's ＋, by name or on the board. */
+  step: 'choose' | 'adopt' | 'move' | 'parent';
   /** The sim just adopted, asked about moving in. */
   picked?: string;
 };
 
 /** The status line while the partner menu is open starts so. */
 const PARTNER_HINT = 'Partner for ';
+/** The status line while a card's ＋ looks for the other parent starts so. */
+const OTHER_PARENT_HINT = 'Other parent for ';
+/** The status line once Connect has its first sim. */
+const SECOND_SIM_HINT =
+  'Connect: now click the SECOND sim; drag the board to reach them. Or click a ⚭/❤ to make this sim their child (Esc to cancel)';
 
 /** Where this browser remembers the partner menu's last link. */
 const PARTNER_CHOICE_KEY = 'partner-link';
@@ -3115,9 +3123,7 @@ export function useWhiteboard() {
       }
       if (!connSrc) {
         setConnSrc(n.id);
-        setStatus(
-          'Connect: now click the SECOND sim; drag the board to reach them. Or click a ⚭/❤ to make this sim their child (Esc to cancel)',
-        );
+        setStatus(SECOND_SIM_HINT);
         return;
       }
       if (connSrc === n.id) return;
@@ -3151,12 +3157,13 @@ export function useWhiteboard() {
       if (!connectMenu) return;
       const { a, b } = connectMenu;
       if (choice === 'coparents') {
-        // Sims who are not a couple and have a child: the child's two parent
-        // links say it all, so the next sim clicked becomes that child.
-        setConnectMenu(null);
+        // "A child together": the menu's next page, a new baby or their
+        // child picked from its list; the next sim clicked on the board is
+        // that child too, the child's two parent links saying it all.
+        setConnectMenu({ ...connectMenu, together: true });
         setConnSrc({ union: [a, b] });
         setStatus(
-          `Co-parents: ${byid[a]?.first ?? ''} ＋ ${byid[b]?.first ?? ''} — now click their CHILD (Esc to cancel)`,
+          `A child of ${byid[a]?.first ?? ''} and ${byid[b]?.first ?? ''}: a new baby, or pick their child in the list or on the board (Esc to cancel)`,
         );
         return;
       }
@@ -3191,6 +3198,41 @@ export function useWhiteboard() {
       setConnSrc(null);
     },
     [connectMenu, addEdge, byid, edges, plannedChildIds, flashStatus, hideSecrets, parentCycleReason],
+  );
+
+  /** Back from "A child together" to Connect's links: the first sim is the one Connect holds again. */
+  const connectBack = useCallback(() => {
+    if (!connectMenu) return;
+    const { together: _t, ...rest } = connectMenu;
+    setConnectMenu(rest);
+    setConnSrc(connectMenu.a);
+    setStatus(SECOND_SIM_HINT);
+  }, [connectMenu]);
+
+  /**
+   * "A child together": a new baby of the two Connect holds, as a couple's
+   * is planned, asked where it lives (and its last name, its dynasty) where
+   * Connect's menu was when there is something to ask. Two pets plan a
+   * kitten, puppy or foal where the first lives.
+   */
+  const babyTogether = useCallback(() => {
+    if (!connectMenu) return;
+    const { a, b, x, y } = connectMenu;
+    setConnectMenu(null);
+    setConnSrc(null);
+    trackAction('/action/child-together/new');
+    if (byid[a]?.species && byid[b]?.species) planPetYoung([a, b]);
+    else requestInfantOfCouple(a, b, 0, 0, x, y);
+  }, [connectMenu, byid, planPetYoung, requestInfantOfCouple]);
+
+  /** "A child together": `child`, picked from the list, becomes the two's child. */
+  const pickChildTogether = useCallback(
+    (child: string) => {
+      if (!connectMenu) return;
+      trackAction('/action/child-together/pick');
+      makeChildOfCouple(connectMenu.a, connectMenu.b, child);
+    },
+    [connectMenu, makeChildOfCouple],
   );
 
   /** The ♥ on a card's side: pick a partner by name, or by clicking them on the board. */
@@ -3658,12 +3700,48 @@ export function useWhiteboard() {
     [byid],
   );
 
-  const closeChildMenu = useCallback(() => setChildMenu(null), []);
+  const closeChildMenu = useCallback(() => {
+    setChildMenu(null);
+    // Its hint goes; a message just made stays to be read.
+    setStatus((cur) => (cur.startsWith(OTHER_PARENT_HINT) ? '' : cur));
+  }, []);
 
   const setChildMenuStep = useCallback(
-    (step: ChildMenuState['step']) => setChildMenu((m) => (m ? { ...m, step } : m)),
-    [],
+    (step: ChildMenuState['step']) => {
+      setChildMenu((m) => (m ? { ...m, step } : m));
+      const me = childMenu ? byid[childMenu.parents[0] ?? ''] : undefined;
+      if (step === 'parent' && me) setStatus(`${OTHER_PARENT_HINT}${cardName(me)}’s child: type a name, or click a sim on the board (Esc to cancel)`);
+      else setStatus((cur) => (cur.startsWith(OTHER_PARENT_HINT) ? '' : cur));
+    },
+    [childMenu, byid],
   );
+
+  /**
+   * The other parent of a child planned from a card's ＋: any living sim,
+   * linked or not, picked by name or on the board. False, with why on the
+   * status line, when they can't be a parent.
+   */
+  const pickOtherParent = useCallback(
+    (id: string): boolean => {
+      const n = byid[id];
+      const me = childMenu?.parents[0];
+      if (!n || !me || id === me) return false;
+      if (!canParent(n)) {
+        flashStatus(n.species ? `${named(cardName(n))} is a pet: a sim's child has sims for parents.` : `${named(cardName(n))} has passed away, so they can't be a new parent.`);
+        return false;
+      }
+      trackAction('/action/child/other-parent');
+      setChildMenu((m) => (m ? { ...m, parents: [me, id], step: 'choose' } : m));
+      setStatus((cur) => (cur.startsWith(OTHER_PARENT_HINT) ? '' : cur));
+      return true;
+    },
+    [byid, childMenu, flashStatus],
+  );
+
+  /** The card's ＋ goes back to one parent. */
+  const dropOtherParent = useCallback(() => {
+    setChildMenu((m) => (m && m.parents[0] ? { ...m, parents: [m.parents[0]], step: 'choose' } : m));
+  }, []);
 
   /**
    * `parents` (one sim, or a couple together) adopt `child`: a planned parent
@@ -5303,6 +5381,8 @@ export function useWhiteboard() {
     addMenu,
     setAddMenu,
     openChildMenu,
+    pickOtherParent,
+    dropOtherParent,
     closeChildMenu,
     setChildMenuStep,
     adoptChild,
@@ -5451,6 +5531,9 @@ export function useWhiteboard() {
     handleConnectClick,
     handleConnectUnion,
     confirmConnect,
+    connectBack,
+    babyTogether,
+    pickChildTogether,
     fit,
     startView,
     joinDescendantsOf,

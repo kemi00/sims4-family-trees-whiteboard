@@ -1598,6 +1598,12 @@ export function WhiteboardStage({ wb, svgRef, stageRef, tipsReady, onOpenSave, o
         wbNow.pickPartner(n.id);
         return;
       }
+      // A card's ＋ is finding the other parent: a click on another sim is them.
+      const cm = wbNow.childMenu;
+      if (cm?.step === 'parent' && n.id !== cm.parents[0] && !wbNow.connectMode) {
+        wbNow.pickOtherParent(n.id);
+        return;
+      }
       if (wbNow.connectMode) {
         const [wx, wy] = toWorld(ev.clientX, ev.clientY);
         const union = unionAtPoint(wx, wy, wbNow.edgeData.unions);
@@ -2557,10 +2563,19 @@ export function WhiteboardStage({ wb, svgRef, stageRef, tipsReady, onOpenSave, o
       {menu && wb.byid[menu.a] && wb.byid[menu.b] && (
         <ConnectMenu
           key={`${menu.a}|${menu.b}`}
-          aName={wb.byid[menu.a]!.first}
-          bName={wb.byid[menu.b]!.first}
+          a={wb.byid[menu.a]!}
+          b={wb.byid[menu.b]!}
           left={menu.x}
           top={menu.y}
+          {...(menu.together ? { together: true } : {})}
+          nodes={wb.nodes}
+          edges={wb.edges}
+          saveGame={wb.saveGame}
+          unborn={wb.plannedChildIds}
+          cycle={wb.parentCycleReason}
+          onBack={wb.connectBack}
+          onNewBaby={wb.babyTogether}
+          onPickChild={wb.pickChildTogether}
           ask={
             menu.linked
               ? {
@@ -2752,11 +2767,14 @@ export function WhiteboardStage({ wb, svgRef, stageRef, tipsReady, onOpenSave, o
             const { parents, couple, x, y } = wb.childMenu!;
             wb.closeChildMenu();
             // A couple's baby may ask which household; it asks where this menu was.
-            if (parents.length === 2 && couple) {
-              wb.requestInfantOfCouple(parents[0]!, parents[1]!, couple.rx, couple.ry, x, y);
+            // Two parents, a couple's or a card's sim and the other parent picked.
+            if (parents.length === 2) {
+              wb.requestInfantOfCouple(parents[0]!, parents[1]!, couple?.rx ?? 0, couple?.ry ?? 0, x, y);
             } else wb.requestInfantOfSim(parents[0]!);
           }}
           onAdoptStep={wb.setChildMenuStep}
+          onOtherParent={wb.pickOtherParent}
+          onDropOtherParent={wb.dropOtherParent}
           onAdopt={(child) => wb.adoptChild(wb.childMenu!.parents, child)}
           onMoveIn={(child, host) => {
             wb.moveInWith(child, host, null);

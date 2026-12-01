@@ -5,11 +5,12 @@ import { dynastyNames } from '../lib/generations.ts';
 import { dynastyRiskMap } from '../lib/dynastyMenu.ts';
 import { MoveInAsk } from './MoveInAsk.tsx';
 import { SimCard } from './SimCard.tsx';
-import { CaretLeft } from '../icons.ts';
+import { CaretLeft, Plus, X } from '../icons.ts';
 import { useFitMenuInStage } from '../hooks/useFitMenuInStage.ts';
 import { cardName } from '../lib/plan.ts';
 import { hasNoHome } from '../lib/partners.ts';
 import { adopteeSearch, whyCantAdopt } from '../lib/adoption.ts';
+import { parentSearch } from '../lib/childParents.ts';
 import { simCardClass } from '../lib/simCard.ts';
 import type { ChildMenuState } from '../hooks/useWhiteboard.ts';
 import type { Edge, SaveGameInfo, SimNode } from '../types/whiteboard.ts';
@@ -27,6 +28,10 @@ type Props = {
   readyWhen: (ids: readonly string[]) => string;
   onNewSim: () => void;
   onAdoptStep: (step: ChildMenuState['step']) => void;
+  /** From a card's ＋: the other parent, picked by name (or on the board, through the stage). */
+  onOtherParent: (id: string) => void;
+  /** Back to the card's sim alone. */
+  onDropOtherParent: () => void;
   onAdopt: (child: string) => void;
   /** The adopted child moves into `host`'s household (an adopter's). */
   onMoveIn: (child: string, host: string) => void;
@@ -39,9 +44,12 @@ function parentsFlag(n: number): string[] {
 }
 
 /**
- * The menu from a ＋: a card's (one parent) or a couple's (both). First,
- * what kind of child: a new sim (a planned baby, as the ＋ always made) or
- * an existing sim to adopt. Adopting lists, as the partner menu does, the
+ * The menu from a ＋: a card's (one parent) or a couple's (both). A card's
+ * asks for the other parent first, if there is one: No one yet, or a sim
+ * picked by name or on the board, linked or not (co-parents need no
+ * couple). Then what kind of child: a new baby (planned, as the ＋ always
+ * made; two parents may be asked where it lives) or an existing sim to
+ * adopt. Adopting lists, as the partner menu does, the
  * sims who could be: younger than each parent, living, and family to none
  * of them yet (no blood relative, partner or ex). Picked and living apart,
  * it asks whether the child moves in, into either parent's home.
@@ -56,12 +64,16 @@ export function ChildMenu({
   readyWhen,
   onNewSim,
   onAdoptStep,
+  onOtherParent,
+  onDropOtherParent,
   onAdopt,
   onMoveIn,
   onClose,
 }: Props) {
-  const { compact, ref, style, sheet } = useFitMenuInStage(menu.x, menu.y);
-  useLightDismiss(ref, onClose);
+  // Finding the other parent, a sim's card is a pick: clicking one on the board makes them that parent.
+  const finding = menu.step === 'parent';
+  const { compact, ref, style, sheet } = useFitMenuInStage(menu.x, menu.y, finding ? { keep: '.node' } : {});
+  useLightDismiss(ref, onClose, finding ? { keep: '.node' } : {});
   const listId = useId();
   const [query, setQuery] = useState('');
   const [active, setActive] = useState(0);
@@ -90,10 +102,10 @@ export function ChildMenu({
   useEffect(() => {
     // A frame later: the menu is hidden while it measures where it fits.
     // On a phone the keyboard would cover the board.
-    if (compact && adopting) return;
-    const f = requestAnimationFrame(() => (adopting ? inputRef.current : firstRef.current)?.focus());
+    if (compact && (adopting || finding)) return;
+    const f = requestAnimationFrame(() => (adopting || finding ? inputRef.current : firstRef.current)?.focus());
     return () => cancelAnimationFrame(f);
-  }, [menu.step, adopting, compact]);
+  }, [menu.step, adopting, finding, compact]);
   if (!me) return null;
 
   const name = adopters.map((a) => cardName(a)).join(' and ');
@@ -151,6 +163,52 @@ export function ChildMenu({
     );
   }
 
+  // A card's ＋ asks for the other parent, if there is one: a co-parent, linked or not.
+  const asksOther = !menu.couple && menu.entryStep === 'choose' && !me.species;
+  if (finding) {
+    const found = parentSearch(nodes, query, new Set([me.id]), 8);
+    return shell(
+      `The other parent of ${cardName(me)}’s child`,
+      <>
+        {head('Other parent', true)}
+        <input
+          ref={inputRef}
+          className="pmenu__search"
+          type="search"
+          aria-label="Find the other parent by name"
+          placeholder="Type a name, or click them on the board"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && found[0] && !e.nativeEvent.isComposing) {
+              e.preventDefault();
+              onOtherParent(found[0].id);
+            } else if (e.key === 'Escape' && query) {
+              // The first Esc clears the name; the next closes the menu.
+              e.stopPropagation();
+              setQuery('');
+            }
+          }}
+        />
+        {query.trim() &&
+          (found.length > 0 ? (
+            <ul className="simcards pmenu__list" aria-label="Found">
+              {found.map((n) => (
+                <li key={n.id}>
+                  <button type="button" className={simCardClass(n)} onClick={() => onOtherParent(n.id)}>
+                    <SimCard sim={n} dynasties={dynasties} risks={risks} />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="pmenu__empty">No one by that name who could be a parent.</p>
+          ))}
+        <p className="pmenu__hint">{`Any living sim, linked to ${me.first} or not: a partner, an ex, a friend, anyone.`}</p>
+      </>,
+    );
+  }
+
   if (!adopting) {
     const cantOne = adopters.map((a) => [a, whyCantAdopt(a)] as const).find(([, why]) => why);
     const cant = cantOne ? (couple ? `${cantOne[0].first}: ${cantOne[1]}` : cantOne[1]) : null;
@@ -164,9 +222,33 @@ export function ChildMenu({
       `Add a child of ${name}`,
       <>
         {head(`Child of ${name}`)}
-        <button ref={firstRef} type="button" className="cmenu__pick" onClick={onNewSim}>
-          <span className="cmenu__title">＋ New sim</span>
-          <span className="cmenu__sub">A planned baby, not born yet</span>
+        {asksOther && (
+          <>
+            <p className="cnx__label">Other parent</p>
+            {couple && adopters[1] ? (
+              <span className="cmenu__other">
+                <span>{cardName(adopters[1])}</span>
+                <button type="button" className="cmenu__drop" aria-label={`Remove ${adopters[1].first} as the other parent`} data-tip="No other parent" onClick={onDropOtherParent}>
+                  <X aria-hidden="true" weight="bold" />
+                </button>
+              </span>
+            ) : (
+              <div className="pmenu__kinds cmenu__others" role="group" aria-label="Other parent">
+                <span className="pmenu__kind cmenu__none" aria-current="true">No one yet</span>
+                <button type="button" className="pmenu__kind" onClick={() => onAdoptStep('parent')}>
+                  <Plus aria-hidden="true" weight="bold" />
+                  Pick a sim
+                </button>
+              </div>
+            )}
+          </>
+        )}
+        <button ref={firstRef} type="button" className="cmenu__pick cmenu__pick--new" onClick={onNewSim}>
+          <span className="cmenu__title">
+            <Plus aria-hidden="true" weight="bold" />
+            New baby
+          </span>
+          <span className="cmenu__sub">{couple && asksOther ? 'A planned baby of both, not born yet' : 'A planned baby, not born yet'}</span>
         </button>
         <button
           type="button"

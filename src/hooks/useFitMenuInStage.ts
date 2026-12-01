@@ -22,7 +22,7 @@ const SHEET_STYLE: CSSProperties = { display: 'block' };
 export function useFitMenuInStage(preferredLeft: number, preferredTop: number, opts: { keep?: string } = {}) {
   const compact = useCompactChrome();
   const ref = useRef<HTMLDivElement>(null);
-  const sheet = useSheet(ref, { enabled: compact, head: '.pmenu__head, .menu__pair', ...(opts.keep ? { keep: opts.keep } : {}) });
+  const sheet = useSheet(ref, { enabled: compact, head: '.pmenu__head', ...(opts.keep ? { keep: opts.keep } : {}) });
   const [style, setStyle] = useState<CSSProperties>(
     compact
       ? SHEET_STYLE
