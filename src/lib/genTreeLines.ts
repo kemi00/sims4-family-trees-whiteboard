@@ -238,7 +238,7 @@ const AROUND = 4;
  * two lines may, and meet its partner lines at a card's side, as partners'
  * lines meet there.
  */
-export function treeObstacles(tree: Pick<EdgeRenderData, 'blood' | 'unions'>): { block: Rect[]; marks: Rect[] } {
+export function treeObstacles(tree: Pick<EdgeRenderData, 'blood' | 'unions'>): { block: Rect[]; marks: Rect[]; lines: Point[][] } {
   const block: Rect[] = [];
   const marks: Rect[] = [];
   const stretches = (pts: readonly Point[], id: string, bars: boolean) => {
@@ -266,5 +266,8 @@ export function treeObstacles(tree: Pick<EdgeRenderData, 'blood' | 'unions'>): {
     marks.push(badge);
   });
   tree.blood.forEach((b, k) => stretches(b.pts, `__g_b${k}`, true));
-  return { block, marks };
+  // The tree's lines, for partner lines drawn round them to fan out from where they leave a card
+  // (a co-parents' plain line comes into a side too) and keep off.
+  const lines = [...tree.unions.map((u) => u.pts.split(' ').map((p) => p.split(',').map(Number) as Point)), ...tree.blood.map((b) => b.pts)];
+  return { block, marks, lines };
 }
