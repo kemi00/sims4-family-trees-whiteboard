@@ -11,6 +11,31 @@
    "text": "Highlight\u2019s Household size has a Count pets switch: turn it off to count only sims, so a sim living alone with a cat is in a 1-sim household. The household limit warnings still count pets, as the game does. List is now a blue button on every highlight banner, and Highlight has one too, next to Clear."
   },
   {
+   "sha": "b9fc6e0",
+   "date": "2026-12-01",
+   "text": "Lines no longer run along each other or behind cards, wherever you drag your sims: two partner lines out of one card fan out, each with its own way."
+  },
+  {
+   "sha": "76c3ee8",
+   "date": "2026-12-01",
+   "text": "By generation, partners a generation or more apart meet at the sides of their cards, never at the bottom of one."
+  },
+  {
+   "sha": "91f2b3c",
+   "date": "2026-12-01",
+   "text": "On the household board, a line from one world to another far across the board goes round the cards and labels in its way instead of straight behind them."
+  },
+  {
+   "sha": "886fc56",
+   "date": "2026-12-01",
+   "text": "By generation, lines go round sims’ cards and other couples’ rings and hearts instead of running behind them."
+  },
+  {
+   "sha": "c9480dc",
+   "date": "2026-12-01",
+   "text": "By generation, partners stand further apart so the ring or heart between them has room, and children stand under their parents even when a lover’s partner brings a big family into the row."
+  },
+  {
    "sha": "4fd2bb3",
    "date": "2026-12-01",
    "text": "A sim with more than one label shows their symbols a little apart on the card, so they no longer run together."
