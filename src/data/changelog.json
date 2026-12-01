@@ -1,6 +1,11 @@
 {
  "entries": [
   {
+   "sha": "4ff8008",
+   "date": "2026-12-01",
+   "text": "Highlight\u2019s Household size has a Count pets switch: turn it off to count only sims, so a sim living alone with a cat is in a 1-sim household. The household limit warnings still count pets, as the game does. List is now a blue button on every highlight banner, and Highlight has one too, next to Clear."
+  },
+  {
    "sha": "4fd2bb3",
    "date": "2026-12-01",
    "text": "A sim with more than one label shows their symbols a little apart on the card, so they no longer run together."
