@@ -15,7 +15,7 @@ import { chronicleEntry, mergeChronicles, withEntry, type ChronicleEntry } from 
 import { cardYearsText, deathWindows, simYears, unionDays, yearLabel } from '../lib/calendar.ts';
 import { boardMarkers, mergeMarker, withMarker } from '../lib/markers.ts';
 import { familyTreeOf, generationLayout, genRailShown, genRailWidth, type GenMode } from '../lib/generationView.ts';
-import { genTreeEdges, partnerVerts } from '../lib/genTreeLines.ts';
+import { genTreeEdges, partnerVerts, treeObstacles } from '../lib/genTreeLines.ts';
 import { babyDynasty, babyDynastyKeys, joinDescendants } from '../lib/dynastyJoin.ts';
 import { PARKED } from '../lib/parked.ts';
 import { cardPhoto, deletePhoto, loadPhotos, photoFromFile, photosForFile, photosFromFile, savePhoto } from '../lib/photos.ts';
@@ -1232,6 +1232,8 @@ export function useWhiteboard() {
       packVis: nodeVis,
       fastRoute,
       cache: routeCache,
+      // Round the tree's badges and along none of its bars; no badge of theirs on a tree line.
+      around: treeObstacles(tree),
     });
     return {
       blood: [...tree.blood, ...rest.blood.map(({ cross: _c, ...p }) => p)],

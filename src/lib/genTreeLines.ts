@@ -1,8 +1,8 @@
-import { PILL_H, STUB } from './constants.ts';
+import { PILL_H, PILL_W, STUB } from './constants.ts';
 import { GEN_ROW_GAP, type GenLinks } from './generationView.ts';
 import { endArrow, leaveArrow } from './routing.ts';
 import { isUserE } from './utils.ts';
-import type { Arrow, BloodPath, BloodVert, Edge, EdgeRenderData, Point, SecretMark, SimNode, UnionRender } from '../types/whiteboard.ts';
+import type { Arrow, BloodPath, BloodVert, Edge, EdgeRenderData, Point, Rect, SecretMark, SimNode, UnionRender } from '../types/whiteboard.ts';
 
 /** How far a bar moves down when another family's bar already runs there. */
 const BAR_STEP = 12;
@@ -224,4 +224,46 @@ export function partnerVerts(unions: readonly UnionRender[]): BloodVert[] {
     }
   }
   return out;
+}
+
+/** How far either side of a line or badge the links drawn round them keep. */
+const AROUND = 4;
+
+/**
+ * The tree's lines and badges, for the few links drawn the usual way beside
+ * them (computeEdgeRenderData's `around`). Those go round every badge and
+ * never run along a family's bar (`block`), and their own badges sit on no
+ * line or badge of the tree (`marks`). They may cross a tree line, as any
+ * two lines may, and meet its partner lines at a card's side, as partners'
+ * lines meet there.
+ */
+export function treeObstacles(tree: Pick<EdgeRenderData, 'blood' | 'unions'>): { block: Rect[]; marks: Rect[] } {
+  const block: Rect[] = [];
+  const marks: Rect[] = [];
+  const stretches = (pts: readonly Point[], id: string, bars: boolean) => {
+    for (let i = 1; i < pts.length; i++) {
+      const [p, q] = [pts[i - 1]!, pts[i]!];
+      const flat = Math.abs(p[1] - q[1]) < 0.5;
+      if (!flat && Math.abs(p[0] - q[0]) >= 0.5) continue;
+      const r: Rect = {
+        l: Math.min(p[0], q[0]) - AROUND,
+        t: Math.min(p[1], q[1]) - AROUND,
+        r: Math.max(p[0], q[0]) + AROUND,
+        b: Math.max(p[1], q[1]) + AROUND,
+        id: `${id}_${i}`,
+        line: flat ? 'h' : 'v',
+      };
+      marks.push(r);
+      if (bars && flat) block.push(r);
+    }
+  };
+  tree.unions.forEach((u, k) => {
+    stretches(u.pts.split(' ').map((p) => p.split(',').map(Number) as Point), `__g_u${k}`, false);
+    const w = PILL_W[u.type as keyof typeof PILL_W] ?? PILL_W.romance;
+    const badge: Rect = { l: u.rx - w / 2 - AROUND, t: u.ry - PILL_H / 2 - AROUND, r: u.rx + w / 2 + AROUND, b: u.ry + PILL_H / 2 + AROUND, id: `__g_p${k}` };
+    block.push(badge);
+    marks.push(badge);
+  });
+  tree.blood.forEach((b, k) => stretches(b.pts, `__g_b${k}`, true));
+  return { block, marks };
 }

@@ -106,6 +106,11 @@ export interface RoutingContext {
    * cached route knows which obstacle moves could change it.
    */
   probe?: Box;
+  /**
+   * Lines and badges drawn apart from this routing (by generation, the
+   * tree's own), by band: a partner line's pill never sits on one.
+   */
+  marks?: Record<number, Rect[]>;
 }
 
 type Box = { l: number; t: number; r: number; b: number };
@@ -791,13 +796,31 @@ function pillSpot(pts: Point[]): Point {
 }
 
 /**
+ * Room beside a card's side at height `y` before the next obstacle, out to
+ * the right (`dir` 1) or left (-1): from the side to that card's own edge.
+ */
+function roomBeside(ctx: RoutingContext, x: number, y: number, dir: 1 | -1, ex: Set<string>): number {
+  let room = Infinity;
+  for (const r of ctx.rbands[Math.floor(y / BAND)] ?? []) {
+    if (ex.has(r.id) || r.line || r.id.startsWith('__g_') || y <= r.t || y >= r.b) continue;
+    const d = dir === 1 ? r.l + RGAP - x : x - (r.r - RGAP);
+    if (d >= 0 && d < room) room = d;
+  }
+  return room;
+}
+
+/**
  * A partner line kept off every other card. The usual shape
  * ({@link unionGeom}) when nothing is in its way; else a lane under the
  * pair, so their children still hang below the pill; else one over them;
  * else a path routed round the cards. The usual shape stays when nothing
  * clear is found.
+ *
+ * `kids`: the couple has children to hang from the pill, so the pill only
+ * goes where their stem can drop clear of every card (see childRoute):
+ * under the pair, or a path routed by way of the gap under them.
  */
-export function unionRoute(a: SimNode, b: SimNode, ctx: RoutingContext): UnionPath {
+export function unionRoute(a: SimNode, b: SimNode, ctx: RoutingContext, kids = false): UnionPath {
   const g = unionGeom(a, b);
   const usual: Point[] = g.pts.split(' ').map((s) => s.split(',').map(Number) as Point);
   const pair = new Set([a.id, b.id]);
@@ -807,38 +830,129 @@ export function unionRoute(a: SimNode, b: SimNode, ctx: RoutingContext): UnionPa
   const R = L === a ? b : a;
   const clear = (pts: Point[]): boolean =>
     clearPts(ctx, pts, pair) && !crossesCard(pts, L) && !crossesCard(pts, R);
-  // Out of the facing sides, as usual, one stub clear of each card.
+  const bottom = Math.max(L.y + L.h, R.y + R.h);
+  /** The children's stem from a pill here, down past both cards' feet, runs behind no card. */
+  const stemClear = (px: number, py: number): boolean => {
+    if (!kids) return true;
+    const stem: Point[] = [
+      [px, py + PILL_DROP],
+      [px, unionStemJunctionY(py + PILL_DROP, bottom)],
+    ];
+    return clearPts(ctx, stem, pair) && !crossesCard(stem, L) && !crossesCard(stem, R);
+  };
+  const half = PILL_W.romance / 2 + 4;
+  /** No line or badge drawn apart (ctx.marks) under a pill here. */
+  const unmarked = (px: number, py: number): boolean => {
+    if (!ctx.marks) return true;
+    const t = py - PILL_H / 2 - 4;
+    const b = py + PILL_H / 2 + 4;
+    seeArea(ctx, px - half, t, px + half, b);
+    for (let bb = Math.floor(t / BAND); bb <= Math.floor(b / BAND); bb++) {
+      for (const r of ctx.marks[bb] ?? []) if (r.l < px + half && r.r > px - half && r.t < b && r.b > t) return false;
+    }
+    return true;
+  };
+  const spotOk = (px: number, py: number): boolean => unmarked(px, py) && stemClear(px, py);
+  /** Where a pill on a routed line sits: the middle of its longest flat run, or the nearest place on a run it can (spotOk). */
+  const pillOn = (pts: Point[]): Point | null => {
+    const spot = pillSpot(pts);
+    if (spotOk(spot[0], spot[1])) return spot;
+    const runs: [number, number, number][] = [];
+    for (let i = 1; i < pts.length; i++) {
+      const [p, q] = [pts[i - 1]!, pts[i]!];
+      if (Math.abs(p[1] - q[1]) < 0.5) runs.push([Math.min(p[0], q[0]), Math.max(p[0], q[0]), p[1]]);
+    }
+    runs.sort((u, v) => v[1] - v[0] - (u[1] - u[0]));
+    for (const [l, r, y] of runs) {
+      const m = (l + r) / 2;
+      for (let d = 0; m - d >= l + half || m + d <= r - half; d += 4) {
+        for (const x of [m - d, m + d]) if (x >= l + half && x <= r - half && spotOk(x, y)) return [x, y];
+      }
+    }
+    return null;
+  };
+  // Out of the facing sides, as usual, one stub clear of each card. Where the
+  // next card stands nearer than that (by generation cards stand 40px apart),
+  // the line turns halfway to it instead.
   const sx = L.x + L.w;
   const sy = L.y + L.h / 2;
   const ex = R.x;
   const ey = R.y + R.h / 2;
-  const lx = sx + STUB;
-  const rx = ex - STUB;
-  const lane = (y: number): Point[] => [
-    [sx, sy],
-    [lx, sy],
-    [lx, y],
-    [rx, y],
-    [rx, ey],
-    [ex, ey],
-  ];
-  if (rx - lx >= UNION_MIN_GAP) {
-    const under = Math.max(L.y + L.h, R.y + R.h) + RGAP;
-    for (let y = under; y <= under + UNION_LANE_REACH; y += 8) {
-      if (clear(lane(y))) return { pts: simplify(lane(y)), rx: (lx + rx) / 2, ry: y };
+  const fit = (room: number) => Math.min(STUB, Math.max(1, Math.floor(room / 2)));
+  const stubs: [number, number][] = [[STUB, STUB]];
+  const fitted: [number, number] = [fit(roomBeside(ctx, sx, sy, 1, pair)), fit(roomBeside(ctx, ex, ey, -1, pair))];
+  if (fitted[0] < STUB || fitted[1] < STUB) stubs.push(fitted);
+  /** A route whose pill its children can't drop from: kept in case nothing better turns up. */
+  let fallback = null as UnionPath | null;
+  const take = (pts: Point[], spot: Point | null): UnionPath | null => {
+    if (spot && spotOk(spot[0], spot[1])) return { pts, rx: spot[0], ry: spot[1] };
+    if (!fallback) {
+      const [px, py] = spot ?? pillSpot(pts);
+      fallback = { pts, rx: px, ry: py };
     }
-    const over = Math.min(L.y, R.y) - RGAP;
-    for (let y = over; y >= over - UNION_LANE_REACH; y -= 8) {
-      if (clear(lane(y))) return { pts: simplify(lane(y)), rx: (lx + rx) / 2, ry: y };
-    }
-    const mid = orthPath([lx, sy], [rx, ey], [], ctx);
-    const pts = simplify([[sx, sy], ...mid, [ex, ey]]);
-    if (clear(pts)) {
-      const [px, py] = pillSpot(pts);
-      return { pts, rx: px, ry: py };
+    return null;
+  };
+  for (const [sl, sr] of stubs) {
+    const lx = sx + sl;
+    const rx = ex - sr;
+    if (rx - lx < UNION_MIN_GAP) continue;
+    const lane = (y: number): Point[] => [
+      [sx, sy],
+      [lx, sy],
+      [lx, y],
+      [rx, y],
+      [rx, ey],
+      [ex, ey],
+    ];
+    const under = bottom + RGAP;
+    const underLane = (): UnionPath | null => {
+      for (let y = under; y <= under + UNION_LANE_REACH; y += 8) {
+        if (!clear(lane(y))) continue;
+        const pts = simplify(lane(y));
+        const got = take(pts, pillOn(pts));
+        if (got) return got;
+      }
+      return null;
+    };
+    const overLane = (): UnionPath | null => {
+      const over = Math.min(L.y, R.y) - RGAP;
+      for (let y = over; y >= over - UNION_LANE_REACH; y -= 8) {
+        if (!clear(lane(y))) continue;
+        const pts = simplify(lane(y));
+        return take(pts, pillOn(pts));
+      }
+      return null;
+    };
+    const routedRound = (): UnionPath | null => {
+      const pts = simplify([[sx, sy], ...orthPath([lx, sy], [rx, ey], [], ctx), [ex, ey]]);
+      return clear(pts) ? take(pts, pillOn(pts)) : null;
+    };
+    // By way of the gap under the pair: the pill there, the line routed to it from each side.
+    const viaUnder = (): UnionPath | null => {
+      const wx = (lx + rx) / 2;
+      for (let y = under + 1; y <= under + UNION_LANE_REACH; y += 8) {
+        if (!clearPts(ctx, [[wx, y], [wx, y]], pair) || !stemClear(wx, y)) continue;
+        const via = simplify([[sx, sy], ...orthPath([lx, sy], [wx, y], [], ctx), ...orthPath([wx, y], [rx, ey], [], ctx), [ex, ey]]);
+        return clear(via) ? take(via, spotOk(wx, y) ? [wx, y] : pillOn(via)) : null;
+      }
+      return null;
+    };
+    // By generation (the tree's lines drawn apart, ctx.marks) rows stand close: a couple with children
+    // has its pill under the pair before over them, so their stem drops past neither row.
+    const low = kids && !!ctx.marks;
+    for (const way of low ? [underLane, viaUnder, routedRound, overLane] : kids ? [underLane, overLane, routedRound, viaUnder] : [underLane, overLane, routedRound]) {
+      const got = way();
+      if (got) return got;
     }
   }
-  return { pts: usual, rx: g.rx, ry: g.ry };
+  if (!fallback && ctx.marks) {
+    // Nothing clear of the lines drawn apart: over one of their badges, rather than behind a card.
+    const apart = (r: Rect) => r.id.startsWith('__g_');
+    const rbands: Record<number, Rect[]> = {};
+    for (const [k, rs] of Object.entries(ctx.rbands)) rbands[Number(k)] = rs.filter((r) => !apart(r));
+    return unionRoute(a, b, { rects: ctx.rects.filter((r) => !apart(r)), rbands, fastRoute: ctx.fastRoute, ...(ctx.probe ? { probe: ctx.probe } : {}) }, kids);
+  }
+  return fallback ?? { pts: usual, rx: g.rx, ry: g.ry };
 }
 
 /** Unit step along the longer axis from `a` to `b`. */
@@ -1616,6 +1730,11 @@ export interface ComputeEdgeRenderInput {
   skipRoute?: boolean;
   /** Reuse routes from the previous pass that this edit cannot have changed. */
   cache?: RouteCache;
+  /**
+   * Lines drawn apart from this routing (by generation, the tree's own; see
+   * treeObstacles): `block` other lines go round, `marks` no pill sits on.
+   */
+  around?: { block: Rect[]; marks: Rect[] };
 }
 
 type CachedRoute = { sig: string; probe: Box; out: unknown };
@@ -1709,8 +1828,21 @@ export function computeEdgeRenderData(
   const built = buildRects(nodes, groups, show, packVis);
   const RECTS = [...built.rects];
   const RBANDS = { ...built.rbands };
+  const around = input.around;
+  const band = (into: Record<number, Rect[]>, r: Rect) => {
+    for (let bb = Math.floor(r.t / BAND); bb <= Math.floor(r.b / BAND); bb++) (into[bb] = into[bb] || []).push(r);
+  };
+  let marks: Record<number, Rect[]> | undefined;
+  if (around) {
+    for (const r of around.block) {
+      RECTS.push(r);
+      band(RBANDS, r);
+    }
+    marks = {};
+    for (const r of around.marks) band(marks, r);
+  }
 
-  const ctx: RoutingContext = { rects: RECTS, rbands: RBANDS, fastRoute };
+  const ctx: RoutingContext = { rects: RECTS, rbands: RBANDS, fastRoute, ...(marks ? { marks } : {}) };
   const cache = input.cache;
 
   // Which family links show is decided before routing (linksInView).
@@ -1756,7 +1888,7 @@ export function computeEdgeRenderData(
   };
   // Partner lines go round cards and tags only, so they are kept or
   // re-routed by what changed among those.
-  const nextBase = cache ? rectKeyMap(built.rects) : null;
+  const nextBase = cache ? rectKeyMap(around ? [...built.rects, ...around.block, ...around.marks] : built.rects) : null;
   const baseMoved =
     cache && nextBase && cache.fastRoute === fastRoute
       ? changedObstacles(cache.baseRects, nextBase)
@@ -1769,12 +1901,18 @@ export function computeEdgeRenderData(
   // any of them becomes an obstacle, so one couple's line never pushes
   // another's.
   const uPath = new Map<string, UnionPath>();
+  // Couples with a child shown: their pill goes where the child's stem can drop clear.
+  const kidParents = new Map<string, string[]>();
+  for (const e of edges) if (e.type === 'parent' && vis(e)) kidParents.set(e.b, [...(kidParents.get(e.b) ?? []), e.a]);
+  const withKids = new Set<string>();
+  for (const ps of kidParents.values()) for (const p of ps) for (const q of ps) if (p < q) withKids.add(uKey(p, q));
   for (const e of unions) {
     const a = byid[e.a]!;
     const b = byid[e.b]!;
+    const kids = withKids.has(uKey(e.a, e.b));
     uPath.set(
       e.id,
-      reuseOrRoute(baseMoved, `u:${e.id}`, `${nodeSig(a)};${nodeSig(b)}`, () => unionRoute(a, b, ctx)),
+      reuseOrRoute(baseMoved, `u:${e.id}`, `${nodeSig(a)};${nodeSig(b)}${kids ? ';k' : ''}`, () => unionRoute(a, b, ctx, kids)),
     );
   }
 
