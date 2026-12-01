@@ -198,6 +198,14 @@ const AGE_ORDER = ['Elder', 'Adult', 'Young Adult', 'Teen', 'Child', 'Toddler', 
 const STEP_X = CARD_MIN_W + COL_GAP;
 /** A card's share of its column. */
 const CW = CARD_MIN_W / STEP_X;
+/**
+ * Room between two partners side by side, wider than between other cards:
+ * their ring and its arrows stand in it (a ring needs UNION_MIN_GAP, 46px,
+ * with the arrowheads either side; COL_GAP's 40px squeezed them).
+ */
+export const PARTNER_GAP = 100;
+/** From one partner's column to the next's, in columns. */
+const PARTNER_STEP = 1 + (PARTNER_GAP - COL_GAP) / STEP_X;
 const EPS = 1e-6;
 
 /** Families: sims joined by parents, partners or siblings, each a list of ids. */
@@ -300,7 +308,8 @@ const COPARENT_RANK = 3;
  */
 function ringAt(a: Member, b: Member): number {
   const [l, r] = a.off < b.off ? [a, b] : [b, a];
-  if (l.row === r.row) return l.off + (1 + CW) / 2;
+  // Midway between the left card's right edge and the right card's left edge.
+  if (l.row === r.row) return (l.off + CW + r.off) / 2;
   const [lo, upper] = l.row > r.row ? [l, r] : [r, l];
   const from = lo.off < upper.off ? lo.off + CW : lo.off;
   return (from + upper.off + CW / 2) / 2;
@@ -323,6 +332,8 @@ function layTrees(
   gen: Map<string, number>,
   /** Couples (coupleKey) who stand with the other partner's family this time (see generationLayout). */
   swap: ReadonlySet<string> = new Set(),
+  /** Co-parents (coupleKey) who don't join each other's line this time, each standing with their own family (see generationLayout). */
+  apart: ReadonlySet<string> = new Set(),
 ): {
   shapes: { shape: Shape; size: number; ids: string[] }[];
   links: Omit<GenLinks, 'families'> & { groups: Group[]; fromBadge: Set<string> };
@@ -335,6 +346,12 @@ function layTrees(
    * may bring them nearer their parents (see generationLayout).
    */
   guests: { id: string; key: string }[];
+  /**
+   * Co-parents with a family of their own who joined a host's line beside
+   * another partner (`host`): their family stands over them there, and may
+   * push the host's children away (see generationLayout).
+   */
+  coparents: { id: string; host: string; key: string }[];
 } {
   const byId = new Map(sims.map((n) => [n.id, n]));
   const ids = new Set(byId.keys());
@@ -430,6 +447,7 @@ function layTrees(
   // the one who stands alone, no partner beside them yet, joins the other, so the child hangs from
   // the line between them. Their own parents then stand over them (the grafting below).
   const hasSats = (x: string) => [...attach.values()].includes(x);
+  const coparents: { id: string; host: string; key: string }[] = [];
   for (const kid of order) {
     const pp = ps(kid);
     if (pp.length !== 2) continue;
@@ -439,7 +457,15 @@ function layTrees(
     const guest = free(a) && free(b) ? (hostFor(a, b) === a ? b : a) : free(a) && top(a) === b ? a : free(b) && top(b) === a ? b : free(a) ? a : free(b) ? b : null;
     if (!guest) continue;
     const host = guest === a ? b : a;
-    if (!reaches(host, guest)) attach.set(guest, host);
+    // Kept apart this time (see generationLayout): they stand with their own family, and the child
+    // hangs from the couple's badge, drawn the usual way.
+    if (apart.has(coupleKey(guest, host))) continue;
+    if (reaches(host, guest)) continue;
+    attach.set(guest, host);
+    // A parent with a family of their own, joining a host who stands with a partner already: their
+    // family will stand over them inside the host's line, maybe in the very rows the host's
+    // children stand in (Tybalt Capp's, over him beside Judith Ward, beside Thorne Bailey).
+    if (hasPar(guest) && !free(host)) coparents.push({ id: guest, host, key: coupleKey(guest, host) });
   }
   const sats = new Map<string, string[]>();
   for (const [s, p] of attach) sats.set(p, [...(sats.get(p) ?? []), s]);
@@ -463,13 +489,13 @@ function layTrees(
     const put = (m: string, off: number) => members.push({ id: m, off, row: gen.get(m)! });
     const chain = (s: string, at: number, dir: number): number => {
       put(s, at);
-      let next = at + dir;
+      let next = at + dir * PARTNER_STEP;
       for (const t of sats.get(s) ?? []) next = chain(t, next, dir);
       return next;
     };
     put(a, 0);
-    let right = 1;
-    let left = -1;
+    let right = PARTNER_STEP;
+    let left = -PARTNER_STEP;
     (sats.get(a) ?? []).forEach((s, i) => {
       if (i % 2 === 0) right = chain(s, right, 1);
       else left = chain(s, left, -1);
@@ -914,7 +940,7 @@ function layTrees(
   }
   for (const s of siblings) for (const id of s.edgeIds) drawn.add(id);
   const guests = [...guestGhosts.keys()].filter((sim) => hasPar(attach.get(sim)!)).map((id) => ({ id, key: coupleKey(id, attach.get(id)!) }));
-  return { shapes, links: { couples, siblings, drawn, groups: [...groupBy.values()], fromBadge }, ghosts, grafted, guests };
+  return { shapes, links: { couples, siblings, drawn, groups: [...groupBy.values()], fromBadge }, ghosts, grafted, guests, coparents };
 }
 
 /**
@@ -949,8 +975,8 @@ export function generationLayout(
   const alone = only ? [] : fams.filter((f) => f.length === 1).map((f) => byId.get(f[0]!)!);
 
   /** The trees laid out, and each sim's column: with `swap`, those couples stand with the other partner's family. */
-  const arrange = (swap: ReadonlySet<string>) => {
-    const { shapes, links, ghosts, grafted, guests } = layTrees(inTrees, edges, gen, swap);
+  const arrange = (swap: ReadonlySet<string>, apart: ReadonlySet<string> = new Set()) => {
+    const { shapes, links, ghosts, grafted, guests, coparents } = layTrees(inTrees, edges, gen, swap, apart);
     // Families biggest first; within one, the biggest tree, then each tree beside the ones it is joined to.
     const famSize = (i: number) => fams[i]!.length;
     const treeOf = new Map<string, number>();
@@ -993,7 +1019,7 @@ export function generationLayout(
       for (const [id, c] of s.col) col.set(id, c + dx);
       cursor = allMax(s) + dx - COL_GAP / STEP_X;
     });
-    return { links, ghosts, grafted, guests, col, cursor };
+    return { links, ghosts, grafted, guests, coparents, col, cursor, swap, apart };
   };
   // A couple stands with the family their children are named for, the other partner's family over
   // that partner. When that family is big, or stands inside another already, it can't stand right
@@ -1030,6 +1056,30 @@ export function generationLayout(
       best = next;
       least = s;
       swap.add(g.key);
+    }
+  }
+  // A co-parent whose family stands over them inside another's line can push that line's children
+  // far from their parents: Tybalt Capp's family, over him beside Judith Ward, took the row her and
+  // Thorne Bailey's children stand in, and they stood past it, 3,000px away. Where a parent of the
+  // two has a child that far, the co-parent is tried standing with their own family instead (the
+  // child then hanging from the couple's badge), kept when the children stand nearer their parents
+  // for it. Where their family stands clear of the line's children (a secret lover's mother over
+  // her), nothing is that far and they stay beside each other.
+  const kidsOf = new Map<string, string[]>();
+  for (const [kid, ps] of parentCols) for (const p of ps) kidsOf.set(p, [...(kidsOf.get(p) ?? []), kid]);
+  const strayed = (col: ReadonlyMap<string, number>, ids: readonly string[]) =>
+    ids.some((p) => (kidsOf.get(p) ?? []).some((k) => off(col, k) > FAR_GUEST));
+  const loose = best.coparents.filter((c) => strayed(best.col, [c.id, c.host])).slice(0, MAX_SWAP_TRIES);
+  if (loose.length) {
+    let least = spread(best.col);
+    const apart = new Set<string>();
+    for (const c of loose) {
+      const next = arrange(best.swap, new Set([...apart, c.key]));
+      const s = spread(next.col);
+      if (s > least - 1) continue;
+      best = next;
+      least = s;
+      apart.add(c.key);
     }
   }
   const { links, ghosts, grafted, col, cursor } = best;

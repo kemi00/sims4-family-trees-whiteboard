@@ -1,12 +1,15 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { familyTreeOf, genRailLines, genRailShown, generationLayout, generations, hadLife } from './generationView.ts';
+import { PARTNER_GAP, familyTreeOf, genRailLines, genRailShown, generationLayout, generations, hadLife } from './generationView.ts';
+import { CARD_MIN_W } from './constants.ts';
 import { genTreeEdges, partnerVerts } from './genTreeLines.ts';
 import { hopD } from './routing.ts';
 import type { Edge, SimNode } from '../types/whiteboard.ts';
 
 const sim = (id: string, extra: Partial<SimNode> = {}): SimNode =>
   ({ id, first: id, sur: 'X', age: 'Adult', gender: 'Female', state: 'Sim', gid: 'W||X', hh: 'X', world: 'W', x: 0, y: 0, w: 200, h: 100, ...extra }) as SimNode;
+/** From one partner's card to the next's: a card and the room for their ring (PARTNER_GAP). */
+const PARTNERS = CARD_MIN_W + PARTNER_GAP;
 const parent = (a: string, b: string, extra: Partial<Edge> = {}): Edge => ({ id: `${a}>${b}`, a, b, type: 'parent', ...extra });
 const wed = (a: string, b: string, type: Edge['type'] = 'marriage'): Edge => ({ id: `${a}=${b}`, a, b, type });
 
@@ -132,7 +135,7 @@ describe('generations', () => {
     assert.deepEqual(rows.map((r) => r.label), ['2 generations before Gen 1', 'Before Gen 1', 'Gen 1', 'Gen 2', 'Gen 3', 'Pets']);
     const at = new Map(laid.map((n) => [n.id, n]));
     assert.equal(at.get('Mum')!.y, at.get('InLaw')!.y);
-    assert.equal(Math.abs(at.get('Mum')!.x - at.get('InLaw')!.x), 240);
+    assert.equal(Math.abs(at.get('Mum')!.x - at.get('InLaw')!.x), PARTNERS);
     assert.ok(at.get('Kid')!.y > at.get('Mum')!.y);
     assert.ok(at.get('Baby')!.y > at.get('Kid')!.y);
     assert.equal(at.get('Rex')!.y, rows.at(-1)!.y);
@@ -200,7 +203,7 @@ describe('generations', () => {
     const { behind, crossings, shared, laid } = lineFaults(fam, e);
     assert.equal(laid.Hilary!.y, laid.Arnessa!.y, 'Hilary stays in Gen 1');
     assert.ok(laid.Hector!.y > laid.Hilary!.y);
-    assert.equal(Math.abs(laid.Hilary!.x - laid.Hector!.x), 240, 'in the column next to Hector');
+    assert.equal(Math.abs(laid.Hilary!.x - laid.Hector!.x), PARTNERS, 'in the column next to Hector');
     assert.ok(!Object.values(laid).some((n) => n.y === laid.Hector!.y && n.id !== 'Hector' && Math.abs(n.x - laid.Hilary!.x) < 240), 'the place under her stays free');
     // Their children centred under the badge on the line between them.
     const ring = (laid.Hector!.x + 200 + laid.Hilary!.x + 100) / 2;
@@ -224,7 +227,7 @@ describe('generations', () => {
     const fam = [sim('Vivian', { sur: 'Lewis', age: 'Elder' }), sim('Eric', { sur: 'Lewis' }), sim('Dennis', { sur: 'Kim', age: 'Elder' }), sim('Alice', { sur: 'Kim' }), sim('Olivia', { sur: 'Lewis', age: 'Child' })];
     const e = [parent('Vivian', 'Eric'), parent('Dennis', 'Alice'), wed('Eric', 'Alice'), parent('Eric', 'Olivia'), parent('Alice', 'Olivia')];
     const { behind, crossings, shared, laid, links, data } = lineFaults(fam, e);
-    assert.equal(Math.abs(laid.Alice!.x - laid.Eric!.x), 240, 'Alice beside Eric');
+    assert.equal(Math.abs(laid.Alice!.x - laid.Eric!.x), PARTNERS, 'Alice beside Eric');
     assert.equal(laid.Dennis!.x, laid.Alice!.x, 'Dennis right over Alice');
     assert.ok(laid.Dennis!.y < laid.Alice!.y);
     assert.deepEqual(links.families.find((f) => f.parents.includes('Dennis'))!.kids, ['Alice']);
@@ -281,7 +284,7 @@ describe('generations', () => {
       ...['K1', 'K2', 'K3'].flatMap((k) => [parent('Cordelia V', k), parent('Thiago', k)]),
     ];
     const { behind, crossings, shared, laid, links } = lineFaults(fam, e);
-    assert.equal(Math.abs(laid.Thiago!.x - laid['Cordelia V']!.x), 240, 'Thiago stands beside Cordelia V');
+    assert.equal(Math.abs(laid.Thiago!.x - laid['Cordelia V']!.x), PARTNERS, 'Thiago stands beside Cordelia V');
     assert.deepEqual(links.families.find((f) => f.parents.includes('Ermelinda'))!.kids.sort(), ['Sofia', 'Thiago']);
     assert.ok(laid.Sofia!.x > Math.max(...['K1', 'K2', 'K3'].map((k) => laid[k]!.x)) - 240, 'Sofia clear of the children’s bar');
     assert.ok(e.filter((x) => x.type === 'parent').every((x) => links.drawn.has(x.id)), 'every parent line is the tree’s own');
@@ -309,7 +312,7 @@ describe('generations', () => {
       parent('Adekoya', 'Afua', { secret: true }),
     ];
     const { behind, crossings, shared, laid, links } = lineFaults(fam, e);
-    assert.equal(Math.abs(laid.Aghata!.x - laid.Adekoya!.x), 240, 'Aghata beside Adekoya');
+    assert.equal(Math.abs(laid.Aghata!.x - laid.Adekoya!.x), PARTNERS, 'Aghata beside Adekoya');
     assert.ok(links.families.some((f) => f.parents.length === 2 && f.parents.includes('Aghata') && f.parents.includes('Adekoya') && f.kids.includes('Afua')));
     assert.ok(e.filter((x) => x.type === 'parent').every((x) => links.drawn.has(x.id)), 'every parent line is the tree’s own');
     assert.deepEqual({ behind, crossings, shared }, { behind: 0, crossings: 0, shared: 0 });
@@ -320,9 +323,9 @@ describe('generations', () => {
     // Ann's child with Bo (no partner link), then with her husband Cy; Cy's ex Ex has K3 with him.
     const e = [parent('Ann', 'K1'), parent('Bo', 'K1'), wed('Ann', 'Cy'), parent('Ann', 'K2'), parent('Cy', 'K2'), wed('Cy', 'Ex', 'divorced'), parent('Cy', 'K3'), parent('Ex', 'K3')];
     const { behind, crossings, shared, laid } = lineFaults(fam, e);
-    assert.equal(Math.abs(laid.Ann!.x - laid.Bo!.x), 240);
-    assert.equal(Math.abs(laid.Cy!.x - laid.Ex!.x), 240);
-    assert.equal(Math.abs(laid.Ann!.x - laid.Cy!.x), 240);
+    assert.equal(Math.abs(laid.Ann!.x - laid.Bo!.x), PARTNERS);
+    assert.equal(Math.abs(laid.Cy!.x - laid.Ex!.x), PARTNERS);
+    assert.equal(Math.abs(laid.Ann!.x - laid.Cy!.x), PARTNERS);
     assert.deepEqual({ behind, crossings, shared }, { behind: 0, crossings: 0, shared: 0 });
   });
 
@@ -405,7 +408,7 @@ describe('generations', () => {
     const at = Object.fromEntries(nodes.map((n) => [n.id, n.x / 240]));
     // Celeste stands among her brothers and sisters under Tybalt, Enzo beside her, his Altos over him.
     assert.ok(Math.abs(at.Celeste! - at.Tybalt!) <= 1, `Celeste ${at.Celeste} under Tybalt ${at.Tybalt}`);
-    assert.equal(Math.abs(at.Enzo! - at.Celeste!), 1);
+    assert.equal(Math.abs(at.Enzo! - at.Celeste!), PARTNERS / 240);
     assert.ok(Math.abs(at.Enzo! - at.Bert!) <= 1, `Enzo ${at.Enzo} under Bert ${at.Bert}`);
   });
 
@@ -433,6 +436,56 @@ describe('generations', () => {
     const { rows } = generationLayout([sim('A'), sim('B', { age: 'Child' })], [parent('A', 'B')], 'known');
     assert.ok(rows.every((r) => r.h === 100));
     assert.ok(genRailShown(0.5) && !genRailShown(0.05));
+  });
+
+  it('keeps a man’s children under him and their mothers when a lover’s partner brings a big family (user, Dec 1)', () => {
+    // Thorne, married to Octavia, has secret lovers Venessa and Judith; Judith also has a planned baby with
+    // Tybalt, whose family (his grandparents' four children in the row Thorne's children stand in) is big.
+    const fam = [
+      sim('Octavia', { sur: 'Moon' }),
+      sim('Thorne', { sur: 'Bailey', gender: 'Male' }),
+      sim('Venessa', { sur: 'Jeong' }),
+      sim('Judith', { sur: 'Ward' }),
+      sim('Orange', { sur: 'Bailey-Moon', age: 'Child' }),
+      sim('Moon', { sur: 'Moon', age: 'Child' }),
+      sim('Bailey', { sur: 'Bailey', age: 'Child' }),
+      sim('W1', { sur: 'Ward', age: 'Child' }),
+      sim('W2', { sur: 'Ward', age: 'Child' }),
+      sim('Ana', { sur: 'Capp', age: 'Elder' }),
+      sim('Ben', { sur: 'Capp', age: 'Elder', gender: 'Male' }),
+      ...['C1', 'C2', 'C3', 'C4'].map((id) => sim(id, { sur: 'Capp' })),
+      sim('X', { sur: 'Capp' }),
+      sim('Tybalt', { sur: 'Capp', gender: 'Male' }),
+      sim('T2', { sur: 'Capp' }),
+      sim('T3', { sur: 'Capp' }),
+    ];
+    const e = [
+      wed('Thorne', 'Octavia'),
+      parent('Thorne', 'Orange'),
+      parent('Octavia', 'Orange'),
+      parent('Thorne', 'Moon'),
+      parent('Octavia', 'Moon'),
+      { ...wed('Thorne', 'Venessa', 'romance'), secret: true },
+      parent('Thorne', 'Bailey'),
+      parent('Venessa', 'Bailey'),
+      { ...wed('Judith', 'Thorne', 'romance'), secret: true },
+      parent('Judith', 'W1'),
+      parent('Thorne', 'W1'),
+      wed('Judith', 'Tybalt', 'romance'),
+      parent('Judith', 'W2'),
+      parent('Tybalt', 'W2'),
+      wed('Ana', 'Ben'),
+      ...['C1', 'C2', 'C3', 'C4'].flatMap((k) => [parent('Ana', k), parent('Ben', k)]),
+      wed('C1', 'X'),
+      ...['Tybalt', 'T2', 'T3'].flatMap((k) => [parent('C1', k), parent('X', k)]),
+    ];
+    const { nodes } = generationLayout(fam, e, 'known');
+    const at = Object.fromEntries(nodes.map((n) => [n.id, n]));
+    const under = (kid: string, ps: string[]) => Math.abs(at[kid]!.x - ps.reduce((s, p) => s + at[p]!.x, 0) / ps.length);
+    for (const [kid, ps] of [['Orange', ['Thorne', 'Octavia']], ['Moon', ['Thorne', 'Octavia']], ['Bailey', ['Thorne', 'Venessa']], ['W1', ['Judith', 'Thorne']]] as const) {
+      assert.ok(under(kid, [...ps]) <= 2 * 240, `${kid} near their parents, ${Math.round(under(kid, [...ps]))}px off`);
+    }
+    assert.equal(Math.abs(at.Thorne!.x - at.Octavia!.x), PARTNERS, 'Thorne beside Octavia, room for their ring');
   });
 
   it('hops a family’s bar over a partner’s long line where, by the oldest known, it has to cross one', () => {
