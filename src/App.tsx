@@ -582,6 +582,10 @@ export default function App() {
         {barOpen.filters && (
           <FiltersPanel
             wb={wb}
+            onList={() => {
+              trackAction('/action/list/highlight');
+              setListOf('highlight');
+            }}
             {...(hiFromList
               ? {
                   backToList: () => {

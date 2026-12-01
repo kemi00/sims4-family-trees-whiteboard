@@ -57,9 +57,13 @@ type Props = {
   onSetRange: (key: string | null) => void;
   /** The household limit the board warns past (the game's 8, a mod's number), or null for none. */
   limit?: number | null;
+  /** Household size counts pets (sets.householdCountsPets) or sims only: the switch in its row. */
+  onCountPets?: (on: boolean) => void;
   onClear: () => void;
   /** Opens the Labels panel, to rename a label or change its symbol. */
   onEditLabels?: () => void;
+  /** Shows who the highlight picks, as a list beside the board. */
+  onList?: () => void;
 };
 
 /** Filters › Highlight: light up sims by life stage, gender, family or dynasty role. */
@@ -73,8 +77,10 @@ export function AgesPanel({
   onToggleSingle,
   onSetRange,
   limit = HOUSEHOLD_LIMIT,
+  onCountPets,
   onClear,
   onEditLabels,
+  onList,
 }: Props) {
   // Counts follow what the board shows: hidden games and play types are left
   // out, as on the board. So are the deceased, whom the chips never pick.
@@ -94,7 +100,10 @@ export function AgesPanel({
   const cntPlanned = cnt((n) => planned.has(n.id));
   const noWorld = (n: SimNode) => n.world === NOT_IN_WORLD;
   const cntNoWorld = cnt(noWorld);
-  // Household sizes: everyone at home, sims and pets, planned ones too, as the game's limit counts them.
+  // Household sizes: everyone at home, sims and pets, planned ones too, as the
+  // game's limit counts them; or sims only, when the switch leaves pets out.
+  const countsPets = sets.householdCountsPets !== false;
+  const petsAtHome = pets.some((n) => !isUnhousedGid(n.gid));
   const homeSizes = new Map<string, number>();
   for (const n of sims) {
     if (isUnhousedGid(n.gid)) continue;
@@ -210,9 +219,16 @@ export function AgesPanel({
           )}
         </span>
         {active && (
-          <button type="button" className="hlsum__clear" onClick={onClear}>
-            Clear
-          </button>
+          <span className="hlsum__acts">
+            {onList && (
+              <button type="button" className="hlsum__list" onClick={onList}>
+                List
+              </button>
+            )}
+            <button type="button" className="hlsum__clear" onClick={onClear}>
+              Clear
+            </button>
+          </span>
         )}
       </div>
       <p className="hlhint">
@@ -345,8 +361,23 @@ export function AgesPanel({
                 {/* The top at the biggest household is no top at all: "8+". */}
                 {stepper('Most at home', hi, shownRange.max === null ? `${hi}+` : String(hi), (v) => setRange(lo, v), 1, biggest)}
               </div>
+              {onCountPets && (petsAtHome || !countsPets) && (
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={countsPets}
+                  className="hlrange__pets"
+                  data-tip={countsPets ? 'Pets count toward the size, as they do toward the game’s household limit' : 'Only sims count toward the size'}
+                  onClick={() => onCountPets(!countsPets)}
+                >
+                  <span className="switch" aria-hidden="true" />
+                  Count pets
+                </button>
+              )}
               <div className="agechips">
+                {/* Full is the game's limit, which counts pets: only while they count here too. */}
                 {limit !== null &&
+                  countsPets &&
                   chipButton({
                     key: fullKey,
                     text: `Full: ${limit} or more`,
@@ -365,12 +396,14 @@ export function AgesPanel({
                 {picked
                   ? `${picked.sims === 1 ? '1 sim' : `${picked.sims} sims`} in ${picked.homes === 1 ? '1 household' : `${picked.homes} households`}. `
                   : ''}
-                {limit === null
-                  ? 'Sims and pets at home, planned ones too.'
-                  : `Sims and pets at home, planned ones too, as the game counts toward the household limit of ${limit}.`}
+                {!countsPets
+                  ? 'Sims at home, planned ones too. Pets are not counted.'
+                  : limit === null
+                    ? 'Sims and pets at home, planned ones too.'
+                    : `Sims and pets at home, planned ones too, as the game counts toward the household limit of ${limit}.`}
               </p>
             </div>,
-            'How many sims and pets live in their household, planned ones too',
+            countsPets ? 'How many sims and pets live in their household, planned ones too' : 'How many sims live in their household, planned ones too',
           )}
         {dynasties &&
           row(

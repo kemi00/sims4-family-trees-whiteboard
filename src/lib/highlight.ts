@@ -43,9 +43,11 @@ function listed(items: string[], word: 'and' | 'or'): string {
  * members with no role", "elders labelled Criminal or Wealthy". Singular
  * for one ("1 female infant"). Age, pet and label chips add up; gender,
  * family chips, dynasty roles and labels narrow them, as in isHighlightMatch.
- * `labels`: the board's labels, for their names.
+ * `labels`: the board's labels, for their names. `countPets` false: the
+ * household size range counts sims only, said after it ("in households of
+ * 1 to 2 (pets not counted)").
  */
-export function highlightPhrase(hi: ReadonlySet<string>, hiSingle: boolean, n: number, labels: readonly SimMarker[] = []): string {
+export function highlightPhrase(hi: ReadonlySet<string>, hiSingle: boolean, n: number, labels: readonly SimMarker[] = [], countPets = true): string {
   const one = n === 1;
   const word = one ? 'or' : 'and';
   const pick = ([singular, plural]: [string, string]) => (one ? singular : plural);
@@ -97,13 +99,14 @@ export function highlightPhrase(hi: ReadonlySet<string>, hiSingle: boolean, n: n
             ranges.map((r) => (r.min === r.max ? `${r.min}` : r.max === null ? `${r.min} or more` : r.min <= 1 ? `up to ${r.max}` : `${r.min} to ${r.max}`)),
             'or',
           )}`;
+    const petsText = ranges.length && !countPets ? ' (pets not counted)' : '';
     const none = hi.has(HI_NO_DYNASTY);
     const role = roles.length
       ? ` who ${one ? 'is a' : 'are'} dynasty ${listed(roles, none ? 'or' : word)}${none ? ' or in no dynasty' : ''}`
       : none
         ? ` who ${one ? 'is' : 'are'} in no dynasty`
         : '';
-    groups.push([planned, before, gender, noun].filter(Boolean).join(' ') + inGame + whereText + labelText + partnerText + familyText + homeText + role);
+    groups.push([planned, before, gender, noun].filter(Boolean).join(' ') + inGame + whereText + labelText + partnerText + familyText + homeText + petsText + role);
   }
   if (pets.length) groups.push([gender, listed(pets, word)].filter(Boolean).join(' '));
   return groups.join(', plus ');
@@ -137,5 +140,5 @@ export function highlightSummary(
     living += 1;
     if (isHighlightMatch(n, hi, opts.hiSingle, opts)) count += 1;
   }
-  return { count, living, phrase: highlightPhrase(opts.hi, opts.hiSingle, count, opts.labels) };
+  return { count, living, phrase: highlightPhrase(opts.hi, opts.hiSingle, count, opts.labels, opts.householdCountsPets !== false) };
 }

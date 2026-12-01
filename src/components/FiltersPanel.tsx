@@ -39,7 +39,7 @@ function ViewRow({ icon: Glyph, label, value, on, onClick }: { icon: Icon; label
  * back. Highlight (its own bar button) lights up: a sim's family, a
  * bloodline, life stages and singles.
  */
-export function FiltersPanel({ wb, backToList }: { wb: WhiteboardApi; backToList?: () => void }) {
+export function FiltersPanel({ wb, backToList, onList }: { wb: WhiteboardApi; backToList?: () => void; onList?: () => void }) {
   const counts = filterCounts(wb);
   const close = () => {
     wb.setFiltersOpen(false);
@@ -142,11 +142,14 @@ export function FiltersPanel({ wb, backToList }: { wb: WhiteboardApi; backToList
           onToggleSingle={wb.toggleSingle}
           onSetRange={wb.setHouseholdRange}
           limit={wb.householdLimit}
+          onCountPets={wb.setSizeCountsPets}
           onClear={() => {
             wb.setHiAges(new Set());
             wb.setHiSingle(false);
           }}
           onEditLabels={() => wb.setLabelsOpen('highlight')}
+          // The list goes with the chips' highlight, not a family, dynasty or bloodline one over it.
+          {...(onList && !wb.familyFocus && !wb.dynastyFocusIds && !wb.bloodlineId ? { onList } : {})}
         />
       </BarPanel>
     );

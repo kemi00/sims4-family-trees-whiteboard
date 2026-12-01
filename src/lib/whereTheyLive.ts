@@ -66,6 +66,25 @@ export function writeHouseholdLimit(n: number | null, s: Store | null = store())
   }
 }
 
+export const SIZE_COUNTS_PETS_KEY = 'sims4-family-trees:household-size-pets:v1';
+
+/** Whether Highlight's household size counts pets, kept in this browser: yes unless turned off. */
+export function readSizeCountsPets(s: Store | null = store()): boolean {
+  try {
+    return s?.getItem(SIZE_COUNTS_PETS_KEY) !== 'off';
+  } catch {
+    return true;
+  }
+}
+
+export function writeSizeCountsPets(on: boolean, s: Store | null = store()): void {
+  try {
+    s?.setItem(SIZE_COUNTS_PETS_KEY, on ? 'on' : 'off');
+  } catch {
+    // Blocked storage: the choice holds until the page reloads.
+  }
+}
+
 /** Households past `limit`, with how many live there: never the Unhoused or Needs a home boxes, which are no home. */
 export function householdsOverLimit(sizes: ReadonlyMap<string, number>, limit: number | null): Map<string, number> {
   const out = new Map<string, number>();

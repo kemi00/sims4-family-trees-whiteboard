@@ -25,7 +25,7 @@ export function HighlightBanner({ summary, onChange, onClear, onList }: Props) {
         Highlighting <b>{summary.count}</b> {summary.phrase} of {summary.living} living on the board.
       </p>
       {onList && (
-        <button type="button" className="banner__alt" onClick={onList}>
+        <button type="button" className="banner__alt banner__list" onClick={onList}>
           List
         </button>
       )}

@@ -33,7 +33,7 @@ export function BloodlineBanner({ node, reach, count, onReach, onList, onClear }
           </button>
         ))}
       </span>
-      <button type="button" className="banner__alt" onClick={onList}>
+      <button type="button" className="banner__alt banner__list" onClick={onList}>
         List
       </button>
       <button type="button" className="banner__end" onClick={onClear}>

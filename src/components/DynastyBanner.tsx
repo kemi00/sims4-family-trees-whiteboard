@@ -40,7 +40,7 @@ export function DynastyBanner({ ids, byid, phrase, onShowAll, onDone, onList }: 
         <span className="family-banner__roles">Its members glow; everyone else is dimmed. Esc also ends it.</span>
       </p>
       {onList && (
-        <button type="button" className="banner__alt" onClick={onList}>
+        <button type="button" className="banner__alt banner__list" onClick={onList}>
           List
         </button>
       )}

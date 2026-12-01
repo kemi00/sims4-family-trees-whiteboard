@@ -47,6 +47,9 @@ describe('the highlight in words', () => {
     assert.equal(highlightPhrase(new Set([hiHouseholdRange(2, 4)]), false, 6), 'sims in households of 2 to 4');
     assert.equal(highlightPhrase(new Set([hiHouseholdRange(8, null)]), false, 1), 'sim in a household of 8 or more');
     assert.equal(highlightPhrase(new Set([hiHouseholdRange(1, 3)]), false, 4), 'sims in households of up to 3');
+    // Pets left out of the size: said after it, and only when a size is picked.
+    assert.equal(highlightPhrase(new Set([hiHouseholdRange(1, 2), HI_MARRIED]), false, 4, [], false), 'married sims in households of up to 2 (pets not counted)');
+    assert.equal(highlightPhrase(new Set([HI_MARRIED]), false, 4, [], false), 'married sims');
     assert.equal(highlightPhrase(new Set([HI_PLANNED, 'Young Adult']), false, 2), 'planned young adults');
     assert.equal(highlightPhrase(new Set([HI_IN_GAME, HI_MARRIED]), false, 2), 'married sims in your game');
     assert.equal(highlightPhrase(new Set([HI_IN_GAME, HI_PLANNED]), false, 9), 'sims');

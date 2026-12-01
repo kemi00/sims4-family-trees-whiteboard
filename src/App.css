@@ -819,6 +819,9 @@ svg{width:100%;height:100%;display:block;touch-action:none}
 .bloodline-banner .banner__alt{background:transparent;color:var(--accent-strong);border-color:var(--line)}
 .bloodline-banner .banner__alt:hover{background:var(--hover)}
 .bloodline-banner .banner__alt + button{margin-left:0}
+/* List: a highlight's sims as a list beside the board, filled blue in every banner and in Highlight. */
+.bloodline-banner .banner__alt.banner__list{background:var(--accent);border-color:transparent;color:#fff}
+.bloodline-banner .banner__alt.banner__list:hover{background:var(--accent-strong)}
 /* Ending a highlight is a quiet way out, never the button to press: grey,
    not blue (go on), not red (delete). The same Clear everywhere. */
 .bloodline-banner .banner__end{background:#fff;color:var(--ink-2);border-color:var(--line)}
@@ -1281,6 +1284,9 @@ svg{width:100%;height:100%;display:block;touch-action:none}
 .gpanel .hlstep button:hover,.menu .hlstep button:hover,.pop .hlstep button:hover{background:var(--hover)}
 .hlstep output{min-width:28px;text-align:center;font-size:12.5px;font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums}
 .hlrange__note{margin:0;font-size:11px;line-height:1.4;color:var(--ink-3)}
+/* Count pets: a switch of its own under the range, first then its words. */
+.hlrange .hlrange__pets{align-self:flex-start;gap:8px;margin:-2px 0 -2px -4px;padding:6px 6px 6px 4px;font-size:12px;color:var(--ink-2)}
+@media (pointer:coarse){.hlrange .hlrange__pets{min-height:44px;margin:-6px 0 -6px -4px}}
 @media (pointer:coarse){.hlstep{height:44px}.gpanel .hlstep button,.menu .hlstep button,.pop .hlstep button{width:44px;height:44px}}
 /* A phone: the row's name sits above its choices, so they get the whole width. */
 @media (max-width:520px){.hlrow{grid-template-columns:minmax(0,1fr);gap:6px}.hlrow__label{padding:0 0 0 4px}}
@@ -2147,7 +2153,11 @@ button.sheet-grab.sheet-grab.sheet-grab:focus-visible{outline:none;box-shadow:0 
 .node.dead.sel,.node.dead.msel,.node.dead.agehl{opacity:.85}
 
 /* ── highlight count: in the Highlight panel and on the board ──────────── */
-.hlsum{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin:0 4px 4px;padding:7px 9px;border-radius:8px;background:var(--recess);font-size:12px;line-height:1.4;color:var(--ink)}
+.hlsum{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 4px 4px;padding:7px 9px;border-radius:8px;background:var(--recess);font-size:12px;line-height:1.4;color:var(--ink)}
+.hlsum__acts{display:flex;flex:none;align-items:center;gap:12px}
+.gpanel .hlsum .hlsum__list{flex:none;height:26px;padding:0 12px;border:1px solid transparent;border-radius:var(--r-control);background:var(--accent);color:#fff;font-size:12px;font-weight:600;line-height:1}
+.gpanel .hlsum .hlsum__list:hover{background:var(--accent-strong)}
+@media (pointer:coarse){.gpanel .hlsum .hlsum__list{height:36px;padding:0 14px}}
 .gpanel .hlsum .hlsum__clear{flex:none;padding:0;border:0;background:none;color:var(--ink-2);font-size:12px;font-weight:600;line-height:1.4}
 .gpanel .hlsum .hlsum__clear:hover{background:none;color:var(--ink);text-decoration:underline}
 .hlsum b{color:#3d2f00}

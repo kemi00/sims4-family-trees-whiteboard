@@ -5,7 +5,7 @@ import { linkStep, named } from '../lib/undoNames.ts';
 import seedData from '../data/whiteboard.json';
 import { ADDED_HOUSEHOLD, AGES_H, CARD_H, DECEASED_STATE, DYNASTY_ROLES, FOCUS_SIM_K, hiLabelChip, householdChipRange, labelOfChip, NOT_IN_WORLD, selectModeTip, STATUS_FLASH_MS, TILE, UEDIT, ZOOM_MAX, ZOOM_MIN } from '../lib/constants.ts';
 import { freeLotsIn, homeLotFields, householdLots, lotKey, lotPick, saveLotCatalog, vacantLotsIn, type GameLot } from '../lib/places.ts';
-import { choiceWorld, householdsOverLimit, readHouseholdLimit, writeHouseholdLimit, type HomeChoice } from '../lib/whereTheyLive.ts';
+import { choiceWorld, householdsOverLimit, readHouseholdLimit, readSizeCountsPets, writeHouseholdLimit, writeSizeCountsPets, type HomeChoice } from '../lib/whereTheyLive.ts';
 import { frameWithLots, lotBoxCols, placeLotBoxes } from '../lib/lotBoxes.ts';
 import { idsForMultiSel } from '../lib/marquee.ts';
 import { recapHasNews, saveRecap, type SaveRecap } from '../lib/saveRecap.ts';
@@ -690,6 +690,12 @@ export function useWhiteboard() {
   const setHouseholdLimit = useCallback((n: number | null) => {
     setHouseholdLimitState(n);
     writeHouseholdLimit(n);
+  }, []);
+  /** Highlight's household size counts pets (as the game's limit does), or sims only. Kept in this browser. */
+  const [sizeCountsPets, setSizeCountsPetsState] = useState(() => readSizeCountsPets());
+  const setSizeCountsPets = useCallback((on: boolean) => {
+    setSizeCountsPetsState(on);
+    writeSizeCountsPets(on);
   }, []);
   const [logOpen, setLogOpen] = useState(false);
   /** Up next is open, and the households skipped in it until the next save import. */
@@ -2382,11 +2388,10 @@ export function useWhiteboard() {
     const { unborn, adopted } = plannedChildren(nodesCore, edges);
     return { plannedChildIds: unborn, plannedAdoptedIds: adopted };
   }, [nodesCore, edges]);
+  /** How many live in each household, sims and pets, planned ones too: what the game's limit counts. */
+  const homeSizes = useMemo(() => householdSizes(nodesCore), [nodesCore]);
   /** Households past the household limit, with how many live there (sims and pets, planned ones too). */
-  const overLimit = useMemo(
-    () => householdsOverLimit(householdSizes(nodesCore), householdLimit),
-    [nodesCore, householdLimit],
-  );
+  const overLimit = useMemo(() => householdsOverLimit(homeSizes, householdLimit), [homeSizes, householdLimit]);
   /**
    * What the highlight chips ask about each sim, in one: partnered and
    * married, a living descendant or sibling, not born yet, and each
@@ -2400,10 +2405,11 @@ export function useWhiteboard() {
       siblings: siblingIds,
       unborn: plannedChildIds,
       planned: new Set(nodesCore.filter(isPlannedSim).map((n) => n.id)),
-      householdSizes: householdSizes(nodesCore),
+      householdSizes: sizeCountsPets ? homeSizes : householdSizes(nodesCore, false),
+      householdCountsPets: sizeCountsPets,
       labels: markers,
     }),
-    [partneredIds, siblingIds, shownEdges, alive, plannedChildIds, nodesCore, markers],
+    [partneredIds, siblingIds, shownEdges, alive, plannedChildIds, nodesCore, homeSizes, sizeCountsPets, markers],
   );
   /** Each planned child's parents, for its card ("Child of Jules ＋ Bess"). */
   const plannedParents = useMemo(() => {
@@ -5480,6 +5486,9 @@ export function useWhiteboard() {
     setHouseholdRange,
     householdLimit,
     setHouseholdLimit,
+    homeSizes,
+    sizeCountsPets,
+    setSizeCountsPets,
     overLimit,
     homeMenu,
     setHomeMenu,

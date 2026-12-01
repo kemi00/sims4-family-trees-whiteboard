@@ -1780,11 +1780,11 @@ export function WhiteboardStage({ wb, svgRef, stageRef, tipsReady, onOpenSave, o
     () =>
       homePlaces({
         groups: wb.groups,
-        sizes: wb.highlightSets.householdSizes ?? new Map(),
+        sizes: wb.homeSizes,
         freeLots: wb.freeLots,
         worlds: wb.worlds.map((w) => w.name),
       }),
-    [wb.groups, wb.highlightSets, wb.freeLots, wb.worlds],
+    [wb.groups, wb.homeSizes, wb.freeLots, wb.worlds],
   );
   /** The world filling the view, whose places the picker lists first. */
   const worldInView = () => {
@@ -2719,7 +2719,7 @@ export function WhiteboardStage({ wb, svgRef, stageRef, tipsReady, onOpenSave, o
       })()}
       {wb.limitMenu && (() => {
         const at = wb.limitMenu;
-        const size = wb.overLimit.get(at.gid) ?? wb.highlightSets.householdSizes?.get(at.gid) ?? 0;
+        const size = wb.overLimit.get(at.gid) ?? wb.homeSizes.get(at.gid) ?? 0;
         return (
           <LimitMenu
             key={at.gid}

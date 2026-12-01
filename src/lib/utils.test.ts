@@ -297,6 +297,8 @@ describe('the family pairs and household sizes in the highlight', () => {
       { id: 't', gid: unhousedGid('W'), state: 'Sim' },
     ] as SimNode[];
     assert.deepEqual([...householdSizes(nodes)], [['W||Home', 3]]);
+    // Highlight can leave pets out: sims only.
+    assert.deepEqual([...householdSizes(nodes, false)], [['W||Home', 2]]);
   });
 
   it('puts each sim in one life stage: its own, Not born yet, or Age not set', () => {

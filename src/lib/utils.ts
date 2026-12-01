@@ -482,8 +482,10 @@ export type HighlightSets = {
   unborn?: ReadonlySet<string>;
   /** Planned sims, not in your game yet (isPlannedSim): In your game › Not yet picks them, Yes the rest. */
   planned?: ReadonlySet<string>;
-  /** Each household's living sims and pets, planned ones too, by its box (householdSizes): the household size range. */
+  /** Each household's living sims, planned ones too, and its pets unless householdCountsPets is false, by its box (householdSizes): the household size range. */
   householdSizes?: ReadonlyMap<string, number>;
+  /** Whether householdSizes counts pets, as the game's limit does (the default), or sims only: the words for the range. */
+  householdCountsPets?: boolean;
   /** The board's labels (SimMarker), in its order: their chips and the words for them ("labelled Criminal"). */
   labels?: readonly SimMarker[];
 };
@@ -496,7 +498,8 @@ export type HighlightSets = {
  * descendants; Siblings and No siblings; and In your game, Yes and Not yet.
  * Within a group they add up, so both sides of a pair is everyone. The
  * household size range narrows the rest, counting everyone at home, planned
- * babies and pets too, as the game's limit does. Pets ignore family,
+ * babies and pets too, as the game's limit does (or sims only, when
+ * Highlight leaves pets out: householdSizes says). Pets ignore family,
  * household and dynasty chips, and only glow for their species chip, which a
  * gender chip narrows like it does ages. Label chips add up with each
  * other and narrow the rest; pets carry no labels. The deceased never match.
@@ -615,12 +618,13 @@ export function hasLifeStage(n: Pick<SimNode, 'age'>): boolean {
  * Each household's living sims and pets, by its box, planned ones too (a
  * baby not born yet among them): what the game counts toward its limit of
  * eight, once your plans happen. The deceased don't count, and the
- * Unhoused sims boxes are no household.
+ * Unhoused sims boxes are no household. `pets` false counts sims only, for
+ * Highlight's household size when pets are left out.
  */
-export function householdSizes(nodes: readonly SimNode[]): Map<string, number> {
+export function householdSizes(nodes: readonly SimNode[], pets = true): Map<string, number> {
   const sizes = new Map<string, number>();
   for (const n of nodes) {
-    if (n.state === DECEASED_STATE || isUnhousedGid(n.gid)) continue;
+    if (n.state === DECEASED_STATE || isUnhousedGid(n.gid) || (!pets && isPet(n))) continue;
     sizes.set(n.gid, (sizes.get(n.gid) ?? 0) + 1);
   }
   return sizes;

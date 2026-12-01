@@ -73,7 +73,7 @@ export function FamilyBanner({ family, byid, shown, scope, onScope, onDone, onLi
         ))}
       </span>
       {onList && (
-        <button type="button" className="banner__alt" onClick={onList}>
+        <button type="button" className="banner__alt banner__list" onClick={onList}>
           List
         </button>
       )}
