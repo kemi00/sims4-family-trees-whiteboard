@@ -235,7 +235,13 @@ export type PartnerMenuState = {
   x: number;
   y: number;
   choice: PartnerChoice;
-  /** Picked by name and linked: the menu now asks about one household. */
+  /**
+   * Co-parent, not a partner: the sim picked is the other parent of a child
+   * of theirs, a new baby or one on the board. Never remembered as the
+   * menu's link: the ♥ opens on a partner.
+   */
+  coparent?: true;
+  /** Picked by name: linked, and the menu now asks about one household; or, for a co-parent, their child. */
   picked?: string;
 };
 
@@ -2779,12 +2785,12 @@ export function useWhiteboard() {
       setEdges(next);
       freezeAfterEdgeChange([pa, pb, childId], next);
       flashStatus(
-        `Linked ✓ — ${byid[childId]?.first ?? 'Sim'} is now a child of ${byid[pa]?.first ?? ''} ＋ ${byid[pb]?.first ?? ''}. Click a sim for the next link`,
+        `Linked ✓ — ${byid[childId]?.first ?? 'Sim'} is now a child of ${byid[pa]?.first ?? ''} ＋ ${byid[pb]?.first ?? ''}.${connectMode ? ' Click a sim for the next link' : ''}`,
       );
       setConnSrc(null);
       setConnectMenu(null);
     },
-    [byid, edges, cancelConnect, flashStatus, freezeAfterEdgeChange, parentCycleReason, pushUndo, simCalled],
+    [byid, edges, connectMode, cancelConnect, flashStatus, freezeAfterEdgeChange, parentCycleReason, pushUndo, simCalled],
   );
 
   /**
@@ -3671,9 +3677,17 @@ export function useWhiteboard() {
     ],
   );
 
-  /** The link the partner menu makes, remembered for next time. */
-  const setPartnerChoice = useCallback((choice: PartnerChoice) => {
-    setPartnerMenu((m) => (m ? { ...m, choice } : m));
+  /** The link the partner menu makes, remembered for next time; or Co-parent, for this time only. */
+  const setPartnerChoice = useCallback((choice: PartnerChoice | 'coparent') => {
+    if (choice === 'coparent') {
+      setPartnerMenu((m) => (m ? { ...m, coparent: true } : m));
+      return;
+    }
+    setPartnerMenu((m) => {
+      if (!m) return m;
+      const { coparent: _c, ...rest } = m;
+      return { ...rest, choice };
+    });
     try {
       localStorage.setItem(PARTNER_CHOICE_KEY, choice);
     } catch {
@@ -3727,7 +3741,7 @@ export function useWhiteboard() {
       const me = childMenu?.parents[0];
       if (!n || !me || id === me) return false;
       if (!canParent(n)) {
-        flashStatus(n.species ? `${named(cardName(n))} is a pet: a sim's child has sims for parents.` : `${named(cardName(n))} has passed away, so they can't be a new parent.`);
+        flashStatus(n.species ? `${named(cardName(n))} is a pet: a sim’s child has sims for parents.` : `${named(cardName(n))} has passed away, so they can’t be a new parent.`);
         return false;
       }
       trackAction('/action/child/other-parent');
@@ -3802,12 +3816,56 @@ export function useWhiteboard() {
     (b: string) => {
       const menu = partnerMenu;
       if (!menu || menu.picked || b === menu.id) return;
+      if (menu.coparent) {
+        // Their child next: a new baby, or a sim from the list or the board.
+        const B = byid[b];
+        if (!B || !canParent(B)) {
+          if (B) flashStatus(`${named(cardName(B))} ${B.species ? 'is a pet' : 'has passed away'}, so they can’t be a new parent.`);
+          return;
+        }
+        setPartnerMenu({ ...menu, picked: b });
+        setStatus(`${PARTNER_HINT}${cardName(byid[menu.id]!)}: a child with ${cardName(B)}, a new baby, or pick their child in the list or on the board (Esc to cancel)`);
+        return;
+      }
       if (!linkPartner(menu.id, b, menu.choice)) return;
       const [A, B] = [byid[menu.id], byid[b]];
       if (isTogether(menu.choice) && A && B && livesApart(A, B)) setPartnerMenu({ ...menu, picked: b });
       else setPartnerMenu(null);
     },
-    [partnerMenu, linkPartner, byid],
+    [partnerMenu, linkPartner, byid, flashStatus],
+  );
+
+  /** The ♥ menu's co-parent: back to the list, to pick someone else. */
+  const partnerBack = useCallback(() => {
+    setPartnerMenu((m) => {
+      if (!m) return m;
+      const { picked: _p, ...rest } = m;
+      return rest;
+    });
+    const me = partnerMenu ? byid[partnerMenu.id] : undefined;
+    if (me) setStatus(`${PARTNER_HINT}${cardName(me)}: type a name, or click a sim on the board (Esc to cancel)`);
+  }, [partnerMenu, byid]);
+
+  /** The ♥ menu's co-parent: a new baby of the two, asked where it lives where the menu was when there is something to ask. */
+  const partnerBaby = useCallback(() => {
+    const m = partnerMenu;
+    if (!m?.picked) return;
+    setPartnerMenu(null);
+    setStatus((cur) => (cur.startsWith(PARTNER_HINT) ? '' : cur));
+    trackAction('/action/coparent/new');
+    requestInfantOfCouple(m.id, m.picked, 0, 0, m.x, m.y);
+  }, [partnerMenu, requestInfantOfCouple]);
+
+  /** The ♥ menu's co-parent: `child`, from the list or the board, becomes the two's child. */
+  const partnerChild = useCallback(
+    (child: string) => {
+      const m = partnerMenu;
+      if (!m?.picked || child === m.id || child === m.picked) return;
+      setPartnerMenu(null);
+      trackAction('/action/coparent/pick');
+      makeChildOfCouple(m.id, m.picked, child);
+    },
+    [partnerMenu, makeChildOfCouple],
   );
 
   const fit = useCallback((svgWidth: number, svgHeight: number) => {
@@ -5388,6 +5446,9 @@ export function useWhiteboard() {
     adoptChild,
     setPartnerChoice,
     pickPartner,
+    partnerBack,
+    partnerBaby,
+    partnerChild,
     moveInWith,
     infantHouseChoices,
     requestInfantOfCouple,

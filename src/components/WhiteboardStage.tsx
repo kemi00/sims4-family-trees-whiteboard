@@ -1598,6 +1598,11 @@ export function WhiteboardStage({ wb, svgRef, stageRef, tipsReady, onOpenSave, o
         wbNow.pickPartner(n.id);
         return;
       }
+      // Its co-parent picked: a click on another sim makes them the two's child.
+      if (pm?.coparent && pm.picked && n.id !== pm.id && n.id !== pm.picked && !wbNow.connectMode) {
+        wbNow.partnerChild(n.id);
+        return;
+      }
       // A card's ＋ is finding the other parent: a click on another sim is them.
       const cm = wbNow.childMenu;
       if (cm?.step === 'parent' && n.id !== cm.parents[0] && !wbNow.connectMode) {
@@ -2637,6 +2642,11 @@ export function WhiteboardStage({ wb, svgRef, stageRef, tipsReady, onOpenSave, o
           markers={PARKED.markers ? [] : wb.markers}
           onChoice={wb.setPartnerChoice}
           onPick={wb.pickPartner}
+          secrets={wb.hasGame(ROYALTY_AND_LEGACY)}
+          cycle={wb.parentCycleReason}
+          onBack={wb.partnerBack}
+          onNewBaby={wb.partnerBaby}
+          onPickChild={wb.partnerChild}
           lots={wb.partnerMenu.picked ? coupleLots(wb.partnerMenu.id, wb.partnerMenu.picked, wb.closePartnerMenu) : undefined}
           onMove={(mover, host) => {
             const me = wb.partnerMenu?.id;

@@ -1319,7 +1319,7 @@ svg{width:100%;height:100%;display:block;touch-action:none}
 @media (pointer:coarse){.menu .cmenu__drop{width:32px;height:32px}}
 /* Connect's menu: tiles that show what each link draws, switches for secret and adopted, then A child together. */
 .menu.pmenu.cnx{width:344px}
-.cnx__head{align-items:flex-start;margin:0}
+.cnx__head{align-items:center;margin:0}
 .cnx__pair{font-size:13px;line-height:1.35;font-weight:600}
 .cnx__name{color:var(--name)}
 .cnx__now{margin:1px 2px 0;font-size:11.5px;color:var(--ink-2)}
@@ -1350,6 +1350,37 @@ svg{width:100%;height:100%;display:block;touch-action:none}
 .cnx .pmenu__search{margin-top:2px}
 .cnx .pmenu__list{margin-top:6px}
 @media (pointer:coarse){.menu .cnx__switch{min-height:44px;padding:0 4px}.menu .cnx__tile{min-height:52px}}
+/* The ♥ menu: the link in one row with each mark, a padlock for secret lovers; search beside Filters, which fold out; the closest three, then Show more. */
+.ptnr__kinds{display:flex;align-items:stretch;gap:6px;margin:2px 0 8px}
+.ptnr__seg{flex:1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px;min-width:0;padding:2px;border:1px solid var(--chip-line);border-radius:var(--r-control);background:var(--chip)}
+.menu .ptnr__kind{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-width:0;margin:0;padding:5px 2px 4px;border-radius:6px;background:transparent;color:var(--ink-2);font-size:11px;font-weight:600;line-height:1.15;text-align:center}
+.menu .ptnr__kind:hover{background:var(--hover);color:var(--ink)}
+.menu .ptnr__kind[aria-checked=true]{background:#fff;color:var(--ink);box-shadow:0 1px 2px #1b2b3a1f}
+.menu .ptnr__kind[aria-disabled=true]{color:var(--ink-3);cursor:not-allowed}
+.menu .ptnr__kind[aria-disabled=true]:hover{background:transparent}
+.menu .ptnr__kind[aria-disabled=true] .linkmark{opacity:.35}
+.menu .ptnr__lock{display:flex;align-items:center;justify-content:center;flex:none;width:34px;margin:0;padding:0;border:1px solid var(--chip-line);border-radius:var(--r-control);background:#fff;color:var(--ink-2)}
+.menu .ptnr__lock:hover{background:var(--hover)}
+.menu .ptnr__lock[aria-pressed=true]{background:var(--accent-soft);border-color:var(--accent);color:var(--accent-strong)}
+.ptnr__lock svg{width:16px;height:16px}
+.ptnr__find{display:flex;gap:6px}
+.ptnr__search{position:relative;flex:1;min-width:0}
+.ptnr__search > svg{position:absolute;left:9px;top:50%;width:14px;height:14px;margin-top:-7px;color:var(--ink-3);pointer-events:none}
+.ptnr__search .pmenu__search{padding-left:29px}
+.menu .ptnr__filtersbtn{display:flex;align-items:center;gap:5px;flex:none;width:auto;height:32px;margin:0;padding:0 10px;border:1px solid var(--rule);border-radius:var(--r-control);background:#fff;color:var(--ink);font-size:12px;font-weight:600}
+.menu .ptnr__filtersbtn:hover{background:var(--hover)}
+.menu .ptnr__filtersbtn[aria-expanded=true]{background:var(--accent-soft);border-color:var(--accent);color:var(--accent-strong)}
+.ptnr__filtersbtn svg{width:14px;height:14px}
+.ptnr__badge{min-width:16px;height:16px;padding:0 4px;box-sizing:border-box;border-radius:999px;background:var(--accent);color:#fff;font-size:10.5px;line-height:16px;text-align:center}
+.pmenu__filters.ptnr__fold{margin:8px 0 0;padding:8px;border-radius:var(--r-control);background:var(--recess)}
+.menu .ptnr__switch{display:flex;align-items:center;justify-content:flex-start;gap:7px;width:auto;margin:6px 0 0;padding:3px 2px;background:none;color:var(--ink-2);font-size:12px;font-weight:600}
+.menu .ptnr__switch:hover{background:none;color:var(--ink)}
+.ptnr__count{display:flex;justify-content:space-between;gap:8px;margin:10px 2px 4px;font-size:11px;color:var(--ink-3)}
+.ptnr__count b{min-width:0;overflow-wrap:anywhere;font-weight:600;color:var(--ink-2)}
+.ptnr__count span{flex:none}
+.menu .ptnr__more{display:block;width:100%;margin:6px 0 0;padding:7px;border-radius:var(--r-control);background:var(--chip);color:var(--accent-strong);font-size:12px;font-weight:600;text-align:center}
+.menu .ptnr__more:hover{background:var(--hover)}
+@media (pointer:coarse){.menu .ptnr__switch{min-height:44px;margin:0}.menu .ptnr__kind{min-height:46px}.ptnr__search .pmenu__search,.menu .ptnr__filtersbtn{height:44px}.menu .ptnr__lock{width:44px}}
 .addmenu__label{display:block;margin:6px 2px 4px;font-size:11px;font-weight:700;color:var(--ink-3)}
 .pmenu__kinds.addmenu__choices{display:flex;flex-wrap:wrap}
 .menu .addmenu__choices .pmenu__kind{flex:1 0 auto;width:auto;justify-content:center}

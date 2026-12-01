@@ -1,7 +1,9 @@
 import { SheetGrabber } from './SheetGrabber.tsx';
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { CloseButton } from './CloseButton.tsx';
-import { Prohibit } from '../icons.ts';
+import { Funnel, LockSimple, MagnifyingGlass, Prohibit } from '../icons.ts';
+import { LinkMark, type LinkMarkKind } from './LinkMark.tsx';
+import { TogetherChild } from './TogetherChild.tsx';
 import { dynastyNames } from '../lib/generations.ts';
 import { dynastyRiskMap } from '../lib/dynastyMenu.ts';
 import { SimCard } from './SimCard.tsx';
@@ -29,7 +31,7 @@ import { NOT_IN_WORLD } from '../lib/constants.ts';
 import { MoveInAsk } from './MoveInAsk.tsx';
 import type { CoupleLots } from './MoveToLotForm.tsx';
 import { simCardClass } from '../lib/simCard.ts';
-import { PARTNER_CHOICES, PARTNER_LABEL, type PartnerChoice, type PartnerMenuState } from '../hooks/useWhiteboard.ts';
+import { PARTNER_LABEL, type PartnerChoice, type PartnerMenuState } from '../hooks/useWhiteboard.ts';
 import type { Edge, SaveGameInfo, SimMarker, SimNode } from '../types/whiteboard.ts';
 import { useLightDismiss } from '../hooks/useLightDismiss.ts';
 
@@ -39,8 +41,17 @@ type Props = {
   byid: Record<string, SimNode>;
   edges: Edge[];
   saveGame?: SaveGameInfo | null;
-  onChoice: (choice: PartnerChoice) => void;
+  /** The link to make, or Co-parent: a child together, not a couple. */
+  onChoice: (choice: PartnerChoice | 'coparent') => void;
   onPick: (id: string) => void;
+  /** Secret lovers come with Royalty & Legacy: false leaves the padlock out. */
+  secrets: boolean;
+  /** Why a parent link would loop, for a co-parent's child (Connect's check). */
+  cycle: (parent: string, child: string) => string | null;
+  /** A co-parent picked: back to the list, a new baby of the two, or their child on the board. */
+  onBack: () => void;
+  onNewBaby: () => void;
+  onPickChild: (child: string) => void;
   /** One partner moves into the other's household. */
   onMove: (mover: string, host: string) => void;
   /** Once picked, both can move onto a free lot instead (none when no world has one). */
@@ -54,8 +65,16 @@ type Props = {
   markers?: readonly SimMarker[];
 };
 
-/** Cards listed before "Show more". */
-const SHOWN = 6;
+/** Cards listed before "Show more": the closest few. */
+const SHOWN = 3;
+
+/** The link row: each kind with the mark it draws on the board. Secret lovers is Partners with the padlock on. */
+const KINDS: { kind: PartnerChoice | 'coparent'; label: string; mark: LinkMarkKind }[] = [
+  { kind: 'marriage', label: 'Married', mark: 'married' },
+  { kind: 'romance', label: 'Partners', mark: 'partners' },
+  { kind: 'divorced', label: 'Divorced', mark: 'divorced' },
+  { kind: 'coparent', label: 'Co-parent', mark: 'together' },
+];
 
 const GENDERS = ['Female', 'Male', 'Non-Binary'] as const;
 
@@ -107,16 +126,25 @@ function titleChoiceText(value: string): string {
 }
 
 /**
- * The partner menu, from the ♥ on a card's side. Pick the link, then the
- * partner: type a name (suggested partners first, closest in life), or
- * click them on the board. For a marriage or a romance, two who live apart
- * are then asked about one household (MoveInAsk), as Connect asks.
+ * The partner menu, from the ♥ on a card's side. Pick the link in one row,
+ * each with the mark it draws (the padlock makes Partners secret lovers),
+ * then the partner: the closest three in life first, then Show more; a
+ * name typed, or a click on the board. The filters fold out of Filters,
+ * which counts the ones changed. For a marriage or a romance, two who live
+ * apart are then asked about one household (MoveInAsk), as Connect asks.
+ * Co-parent finds the other parent of a child the two have without being
+ * a couple, then asks for that child: a new baby, or a sim on the board
+ * (TogetherChild, as Connect's A child together).
  */
-export function PartnerMenu({ menu, nodes, byid, edges, saveGame, onChoice, onPick, onMove, lots, onClose, hideSecrets, onHover, markers = [] }: Props) {
-  const { compact, ref, style, sheet } = useFitMenuInStage(menu.x, menu.y, menu.picked ? {} : { keep: '.node' });
-  // A sim's card is a pick: clicking one on the board makes them the partner.
-  // Once picked, a press anywhere else keeps them apart and closes the menu.
-  useLightDismiss(ref, onClose, menu.picked ? {} : { keep: '.node' });
+export function PartnerMenu(props: Props) {
+  const { menu, nodes, byid, edges, saveGame, onChoice, onPick, onMove, lots, onClose, hideSecrets, onHover, markers = [] } = props;
+  // A sim's card is a pick: clicking one on the board makes them the partner
+  // (or, for a co-parent picked, their child). Once a partner is picked, a
+  // press anywhere else keeps them apart and closes the menu.
+  const picks = !menu.picked || !!menu.coparent;
+  const { compact, ref, style, sheet } = useFitMenuInStage(menu.x, menu.y, picks ? { keep: '.node' } : {});
+  useLightDismiss(ref, onClose, picks ? { keep: '.node' } : {});
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const listId = useId();
   const [query, setQuery] = useState('');
   const [active, setActive] = useState(0);
@@ -185,10 +213,10 @@ export function PartnerMenu({ menu, nodes, byid, edges, saveGame, onChoice, onPi
   useEffect(() => {
     // A frame later: the menu is hidden while it measures where it fits.
     // On a phone the keyboard would cover the board, where you can also pick.
-    if (compact && !picked) return;
+    if ((compact && !picked) || (picked && menu.coparent)) return;
     const f = requestAnimationFrame(() => (picked ? firstMoveRef.current : inputRef.current)?.focus());
     return () => cancelAnimationFrame(f);
-  }, [picked, compact]);
+  }, [picked, compact, menu.coparent]);
   if (!me) return null;
 
   const name = cardName(me);
@@ -198,6 +226,37 @@ export function PartnerMenu({ menu, nodes, byid, edges, saveGame, onChoice, onPi
     e.stopPropagation();
     onClose();
   };
+
+  if (picked && menu.coparent) {
+    return (
+      <div
+        ref={ref}
+        id="menu"
+        className={compact ? 'menu menu--sheet pmenu cnx' : 'menu pmenu cnx'}
+        role="dialog"
+        aria-label={`A child of ${me.first} and ${picked.first}`}
+        style={style}
+        onKeyDown={close}
+      >
+        <SheetGrabber sheet={sheet} what="the menu" />
+        <TogetherChild
+          a={me}
+          b={picked}
+          couple={false}
+          nodes={nodes}
+          edges={edges}
+          saveGame={saveGame}
+          unborn={unborn}
+          cycle={props.cycle}
+          compact={compact}
+          onBack={props.onBack}
+          onNewBaby={props.onNewBaby}
+          onPick={props.onPickChild}
+          onClose={onClose}
+        />
+      </div>
+    );
+  }
 
   if (picked) {
     const pickedName = cardName(picked);
@@ -237,6 +296,20 @@ export function PartnerMenu({ menu, nodes, byid, edges, saveGame, onChoice, onPi
     setActive(0);
     setAll(false);
   };
+  const secret = !menu.coparent && menu.choice === 'secretromance';
+  // How many filters are off their start, on the Filters button: the two remembered switches too.
+  const autoStage = stageCounts.get(myStage) ? myStage : (band.find((st) => stageCounts.get(st)) ?? myStage);
+  const changed = [stagePick !== null && stagePick !== autoStage, gender, relation, world, title, marker, housedOnly, farKin].filter(Boolean).length;
+  const countText = searching
+    ? `${hits.length} named like “${query.trim()}”`
+    : band.length === 0
+      ? 'No life stage yet'
+      : `${listed.length} ${(STAGE_PLURAL[stage] ?? stage).toLocaleLowerCase()}`;
+  const orderText = searching
+    ? 'any age or world, family too'
+    : myStage === UNBORN_STAGE
+      ? 'not born yet first, then the youngest'
+      : 'closest in age first';
   return (
     <div
       ref={ref}
@@ -248,57 +321,107 @@ export function PartnerMenu({ menu, nodes, byid, edges, saveGame, onChoice, onPi
       onKeyDown={close}
     >
       <SheetGrabber sheet={sheet} what="the menu" />
-      <div className="pmenu__head">
-        <b>Partner for {name}</b>
+      <div className="pmenu__head cnx__head">
+        <b className="cnx__pair">
+          <span>{menu.coparent ? 'Co-parent for ' : 'Partner for '}</span>
+          <span className="cnx__name">{name}</span>
+        </b>
         <CloseButton label="Close" onClick={onClose} />
       </div>
-      <div className="pmenu__kinds" role="radiogroup" aria-label="Link">
-        {PARTNER_CHOICES.map((c) => (
+      {/* The link, each with the mark it draws; the padlock makes Partners secret lovers. */}
+      <div className="ptnr__kinds">
+        <div className="ptnr__seg" role="radiogroup" aria-label="Link">
+          {KINDS.map(({ kind, label, mark }) => {
+            const on = kind === 'coparent' ? !!menu.coparent : !menu.coparent && (menu.choice === kind || (kind === 'romance' && secret));
+            const off = secret && kind !== 'romance';
+            return (
+              <button
+                key={kind}
+                type="button"
+                role="radio"
+                aria-checked={on}
+                aria-disabled={off ? true : undefined}
+                aria-label={kind === 'romance' && secret ? 'Secret lovers' : label}
+                className="ptnr__kind"
+                data-tip={off ? 'Only partners can be secret' : undefined}
+                onClick={() => {
+                  if (!off) onChoice(kind);
+                }}
+              >
+                <LinkMark kind={kind === 'romance' && secret ? 'secretlovers' : mark} />
+                {/* "Secret" under the heart and padlock: "Secret lovers" would wrap and the row would jump. */}
+                <span>{kind === 'romance' && secret ? 'Secret' : label}</span>
+              </button>
+            );
+          })}
+        </div>
+        {(props.secrets || secret) && (
           <button
-            key={c}
             type="button"
-            role="radio"
-            aria-checked={menu.choice === c}
-            className="pmenu__kind"
-            onClick={() => onChoice(c)}
+            className="ptnr__lock"
+            aria-pressed={secret}
+            aria-label="Secret"
+            data-tip={secret ? 'Secret lovers: turn it off for partners everyone knows of' : 'Secret: make them secret lovers'}
+            onClick={() => onChoice(secret ? 'romance' : 'secretromance')}
           >
-            {PARTNER_LABEL[c]}
+            <LockSimple aria-hidden="true" weight={secret ? 'fill' : 'regular'} />
           </button>
-        ))}
+        )}
       </div>
-      <input
-        ref={inputRef}
-        className="pmenu__search"
-        type="search"
-        role="combobox"
-        aria-expanded={shown.length > 0}
-        aria-controls={listId}
-        aria-activedescendant={hit ? optionId(hit.id) : undefined}
-        aria-label="Find a partner by name"
-        placeholder="Find by name"
-        value={query}
-        onChange={(e) => {
-          setQuery(e.target.value);
-          setActive(0);
-        }}
-        onKeyDown={(e) => {
-          if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-            e.preventDefault();
-            const step = e.key === 'ArrowDown' ? 1 : -1;
-            setActive((i) => Math.max(0, Math.min(shown.length - 1, i + step)));
-          } else if (e.key === 'Enter' && hit && !e.nativeEvent.isComposing) {
-            e.preventDefault();
-            onPick(hit.id);
-          } else if (e.key === 'Escape' && query) {
-            // The first Esc clears the name; the next closes the menu.
-            e.stopPropagation();
-            setQuery('');
-            setActive(0);
-          }
-        }}
-      />
+      <div className="ptnr__find">
+        <span className="ptnr__search">
+          <MagnifyingGlass aria-hidden="true" />
+          <input
+            ref={inputRef}
+            className="pmenu__search"
+            type="search"
+            role="combobox"
+            aria-expanded={shown.length > 0}
+            aria-controls={listId}
+            aria-activedescendant={hit ? optionId(hit.id) : undefined}
+            aria-label={menu.coparent ? 'Find a co-parent by name' : 'Find a partner by name'}
+            placeholder="Find by name"
+            value={query}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setActive(0);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                e.preventDefault();
+                const step = e.key === 'ArrowDown' ? 1 : -1;
+                setActive((i) => Math.max(0, Math.min(shown.length - 1, i + step)));
+              } else if (e.key === 'Enter' && hit && !e.nativeEvent.isComposing) {
+                e.preventDefault();
+                onPick(hit.id);
+              } else if (e.key === 'Escape' && query) {
+                // The first Esc clears the name; the next closes the menu.
+                e.stopPropagation();
+                setQuery('');
+                setActive(0);
+              }
+            }}
+          />
+        </span>
+        <button
+          type="button"
+          className="ptnr__filtersbtn"
+          aria-expanded={filtersOpen}
+          aria-controls={`${listId}-filters`}
+          onClick={() => setFiltersOpen(!filtersOpen)}
+        >
+          <Funnel aria-hidden="true" />
+          <span>Filters</span>
+          {changed > 0 && (
+            <span className="ptnr__badge" aria-label={`${changed} changed`}>
+              {changed}
+            </span>
+          )}
+        </button>
+      </div>
       {/* The filters, in the order they narrow, each with how many it leaves. A name searched looks everywhere. */}
-      <fieldset className="pmenu__filters" disabled={searching} aria-label="Filters">
+      {filtersOpen && (
+      <fieldset id={`${listId}-filters`} className="pmenu__filters ptnr__fold" disabled={searching} aria-label="Filters">
         <div className="pmenu__row">
           <select
             aria-label="Life stage"
@@ -406,35 +529,40 @@ export function PartnerMenu({ menu, nodes, byid, edges, saveGame, onChoice, onPi
             )}
           </div>
         )}
-        <label className="pmenu__check" title="Not in any world, and the Unhoused sims in each world">
-          <input
-            type="checkbox"
-            checked={housedOnly}
-            onChange={(e) => {
-              setHousedOnly(e.target.checked);
-              reset();
-            }}
-          />
-          <span>Hide sims with no home</span>
-        </label>
-        <label
-          className="pmenu__check"
-          title="Blood relatives stay out. With this on, kin who share no ancestor closer than a great-grandparent come in, each named on their card."
+        <button
+          type="button"
+          role="switch"
+          aria-checked={housedOnly}
+          className="ptnr__switch"
+          data-tip="Not in any world, and the Unhoused sims in each world"
+          onClick={() => {
+            setHousedOnly(!housedOnly);
+            reset();
+          }}
         >
-          <input
-            type="checkbox"
-            checked={farKin}
-            onChange={(e) => {
-              setFarKin(e.target.checked);
-              reset();
-            }}
-          />
-          <span>
-            Second cousins and further too
-            <small>Siblings’ grandchildren are second cousins</small>
-          </span>
-        </label>
+          <span className="switch" aria-hidden="true" />
+          Hide sims with no home
+        </button>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={farKin}
+          className="ptnr__switch"
+          data-tip="Blood relatives stay out. With this on, kin who share no ancestor closer than a great-grandparent come in, each named on their card. Siblings’ grandchildren are second cousins."
+          onClick={() => {
+            setFarKin(!farKin);
+            reset();
+          }}
+        >
+          <span className="switch" aria-hidden="true" />
+          Second cousins too
+        </button>
       </fieldset>
+      )}
+      <p className="ptnr__count">
+        <b>{countText}</b>
+        <span>{orderText}</span>
+      </p>
       {shown.length > 0 ? (
         <ul id={listId} className="simcards pmenu__list" role="listbox" aria-label="Partners">
           {shown.map((h, i) => {
@@ -480,7 +608,7 @@ export function PartnerMenu({ menu, nodes, byid, edges, saveGame, onChoice, onPi
         </p>
       )}
       {!searching && listed.length > SHOWN && (
-        <button type="button" className="edlink pmenu__more" onClick={() => setAll(!all)}>
+        <button type="button" className="ptnr__more" onClick={() => setAll(!all)}>
           {all ? 'Show fewer' : `Show ${listed.length - SHOWN} more`}
         </button>
       )}
@@ -491,11 +619,6 @@ export function PartnerMenu({ menu, nodes, byid, edges, saveGame, onChoice, onPi
           <span>Close family: the game won’t let them romance or marry.</span>
         </p>
       )}
-      <p className="pmenu__hint">
-        {searching
-          ? `Every sim named like “${query.trim()}”, at any age, in any world, family too. Clear the name for the filters.`
-          : `${myStage === UNBORN_STAGE ? 'Others not born yet first, then the youngest' : 'Closest in age first, older or younger'}; then A to Z. Point at one to light them up on the board, or click them there.`}
-      </p>
     </div>
   );
 }
