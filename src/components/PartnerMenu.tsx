@@ -329,8 +329,20 @@ export function PartnerMenu(props: Props) {
         </b>
         <CloseButton label="Close" onClick={onClose} />
       </div>
-      {/* The link, each with the mark it draws; the padlock makes Partners secret lovers. */}
+      {/* The padlock first (user, Dec 2), making Partners secret lovers; then the link, each with the mark it draws. */}
       <div className="ptnr__kinds">
+        {(props.secrets || secret) && (
+          <button
+            type="button"
+            className="ptnr__lock"
+            aria-pressed={secret}
+            aria-label="Secret"
+            data-tip={secret ? 'Secret lovers: turn it off for partners everyone knows of' : 'Secret: make them secret lovers'}
+            onClick={() => onChoice(secret ? 'romance' : 'secretromance')}
+          >
+            <LockSimple aria-hidden="true" weight={secret ? 'fill' : 'regular'} />
+          </button>
+        )}
         <div className="ptnr__seg" role="radiogroup" aria-label="Link">
           {KINDS.map(({ kind, label, mark }) => {
             const on = kind === 'coparent' ? !!menu.coparent : !menu.coparent && (menu.choice === kind || (kind === 'romance' && secret));
@@ -356,18 +368,6 @@ export function PartnerMenu(props: Props) {
             );
           })}
         </div>
-        {(props.secrets || secret) && (
-          <button
-            type="button"
-            className="ptnr__lock"
-            aria-pressed={secret}
-            aria-label="Secret"
-            data-tip={secret ? 'Secret lovers: turn it off for partners everyone knows of' : 'Secret: make them secret lovers'}
-            onClick={() => onChoice(secret ? 'romance' : 'secretromance')}
-          >
-            <LockSimple aria-hidden="true" weight={secret ? 'fill' : 'regular'} />
-          </button>
-        )}
       </div>
       <div className="ptnr__find">
         <span className="ptnr__search">
