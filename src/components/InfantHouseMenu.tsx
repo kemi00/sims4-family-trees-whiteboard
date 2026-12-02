@@ -5,8 +5,10 @@ import { useFitMenuInStage } from '../hooks/useFitMenuInStage.ts';
 import type { InfantChoices } from '../hooks/useWhiteboard.ts';
 import { useLightDismiss } from '../hooks/useLightDismiss.ts';
 import { sizeOfLimit } from '../lib/whereTheyLive.ts';
-import { Warning } from '../icons.ts';
+import { Crown, Warning } from '../icons.ts';
 import { CountStepper, Prams } from './BabyCount.tsx';
+import { Crest } from './Crest.tsx';
+import { hasCrest } from '../lib/crests.ts';
 
 type Props = InfantChoices & {
   left: number;
@@ -85,10 +87,15 @@ export function InfantHouseMenu({ left, top, title, homes, surnames, surFor, dyn
                 key={h.gid}
                 ref={i === 0 ? firstRef : undefined}
                 type="button"
-                className="cmenu__pick cmenu__pick--home"
+                className="cmenu__pick cmenu__pick--row"
                 {...(both ? { role: 'radio', 'aria-checked': gid === h.gid } : {})}
                 onClick={() => pickHome(h.gid)}
               >
+                {/* The world's picture, the neighbourhood's icon on its corner, as the game's map shows them. */}
+                <span className="cmenu__lead" aria-hidden="true">
+                  {h.worldIcon ? <img className="cmenu__world" src={h.worldIcon} alt="" width={32} height={32} /> : <span className="cmenu__blank" />}
+                  {h.nbIcon && <img className="cmenu__nb" src={h.nbIcon} alt="" width={18} height={18} />}
+                </span>
                 <span className="cmenu__text">
                   <span className="cmenu__title">{h.title}</span>
                   <span className="cmenu__sub">{h.sub}</span>
@@ -137,12 +144,26 @@ export function InfantHouseMenu({ left, top, title, homes, surnames, surFor, dyn
               key={d.key || 'none'}
               ref={i === 0 && !askHome && !askSur ? firstRef : undefined}
               type="button"
-              className="cmenu__pick"
+              className="cmenu__pick cmenu__pick--row"
               {...(both ? { role: 'radio', 'aria-checked': dyn === d.key } : {})}
               onClick={() => pickDyn(d.key)}
             >
-              <span className="cmenu__title">{d.title}</span>
-              <span className="cmenu__sub">{d.sub}</span>
+              {/* The dynasty's crest from the save; a crown when the board can't draw it; an empty ring for none. */}
+              <span className="cmenu__lead" aria-hidden="true">
+                {!d.key ? (
+                  <span className="cmenu__blank" />
+                ) : hasCrest(d.crest) ? (
+                  <Crest crest={d.crest} size={32} />
+                ) : (
+                  <span className="cmenu__crown">
+                    <Crown weight="fill" />
+                  </span>
+                )}
+              </span>
+              <span className="cmenu__text">
+                <span className="cmenu__title">{d.title}</span>
+                <span className="cmenu__sub">{d.sub}</span>
+              </span>
             </button>
           ))}
         </div>

@@ -4,7 +4,7 @@ import { growHousehold, landMovedCards, type Box as LandBox } from '../lib/landi
 import { linkStep, named } from '../lib/undoNames.ts';
 import seedData from '../data/whiteboard.json';
 import { ADDED_HOUSEHOLD, AGES_H, CARD_H, DECEASED_STATE, DYNASTY_ROLES, FOCUS_SIM_K, hiLabelChip, householdChipRange, labelOfChip, MAX_BABIES, NOT_IN_WORLD, selectModeTip, STATUS_FLASH_MS, TILE, UEDIT, ZOOM_MAX, ZOOM_MIN } from '../lib/constants.ts';
-import { freeLotsIn, homeLotFields, householdLots, lotKey, lotPick, saveLotCatalog, vacantLotsIn, type GameLot } from '../lib/places.ts';
+import { freeLotsIn, homeLotFields, householdLots, lotKey, lotPick, neighbourhoodIconUrl, saveLotCatalog, vacantLotsIn, worldIconUrl, type GameLot } from '../lib/places.ts';
 import { choiceWorld, householdsOverLimit, needsHome, readHouseholdLimit, readSizeCountsPets, writeHouseholdLimit, writeSizeCountsPets, type HomeChoice } from '../lib/whereTheyLive.ts';
 import { frameWithLots, lotBoxCols, placeLotBoxes } from '../lib/lotBoxes.ts';
 import { idsForMultiSel } from '../lib/marquee.ts';
@@ -137,32 +137,7 @@ import {
   uploadInfo,
 } from '../lib/savegame/mergeSave.ts';
 import { coupleLinkBlock, storiesByPair, storySteps, withoutPastUnions } from '../lib/coupleStory.ts';
-import type {
-  BoardMultiSel,
-  ConnectChoice,
-  ConnSrc,
-  DeceasedMark,
-  Edge,
-  EdgeRenderData,
-  Group,
-  HouseholdAgeUp,
-  HouseholdMove,
-  LotBoxPins,
-  BabyTry,
-  StageLengths,
-  PlannerCalendar,
-  PlannerData,
-  PairStatus,
-  SaveGameInfo,
-  Selection,
-  ShowToggles,
-  SimAgeUp,
-  SimNode,
-  Viewport,
-  WhiteboardData,
-  World,
-  SimMarker,
-} from '../types/whiteboard.ts';
+import type { BabyTry, BoardMultiSel, ConnectChoice, ConnSrc, DeceasedMark, DynastyStanding, Edge, EdgeRenderData, Group, HouseholdAgeUp, HouseholdMove, LotBoxPins, PairStatus, PlannerCalendar, PlannerData, SaveGameInfo, Selection, ShowToggles, SimAgeUp, SimMarker, SimNode, StageLengths, Viewport, WhiteboardData, World } from '../types/whiteboard.ts';
 import {
   dynastyGenerations,
   dynastyKey,
@@ -457,15 +432,19 @@ type BoardSnap = {
  */
 export type InfantChoices = {
   title: string;
-  /** Where the baby could live; `size`, how many live there now (none for a box that isn't a household). */
-  homes: { gid: string; title: string; sub: string; size?: number }[];
+  /**
+   * Where the baby could live; `size`, how many live there now (none for a
+   * box that isn't a household); the world's picture and the
+   * neighbourhood's icon, when the board has them.
+   */
+  homes: { gid: string; title: string; sub: string; size?: number; worldIcon?: string; nbIcon?: string }[];
   surnames: { sur: string; sub: string }[];
   surFor: Record<string, string>;
   /**
    * When the parents are in two dynasties: which the baby joins (dynastyKey),
    * as the game asks at birth, or neither (key '').
    */
-  dynasties: { key: string; title: string; sub: string }[];
+  dynasties: { key: string; title: string; sub: string; crest?: DynastyStanding['crest'] }[];
   /** How many babies the ＋ menu asked for: the questions page starts there. */
   count: number;
   /** The household limit, for the homes' size badges (null: no limit). */
@@ -3125,11 +3104,15 @@ export function useWhiteboard() {
     const homes = (a.gid === b.gid ? [a] : parents).map((n) => {
       // A household's size, for the count's badge; a box of townies or added sims isn't a household.
       const size = isUnhousedGid(n.gid) || needsHome(n.gid) || n.gid.endsWith(`||${ADDED_HOUSEHOLD}`) ? undefined : homeSizes.get(n.gid);
+      const worldIcon = isUnhousedGid(n.gid) ? undefined : worldIconUrl(n.world);
+      const nbIcon = isUnhousedGid(n.gid) ? undefined : neighbourhoodIconUrl(n.world, n.nb);
       return {
         gid: n.gid,
         title: `With ${cardName(n)}`,
         sub: householdPlace(n.hh, n.nb, n.world),
         ...(size !== undefined ? { size } : {}),
+        ...(worldIcon ? { worldIcon } : {}),
+        ...(nbIcon ? { nbIcon } : {}),
       };
     });
     const surnames = coupleSurnames(a, b).map((sur) => {
@@ -3150,7 +3133,8 @@ export function useWhiteboard() {
         : keys.map((key) => {
             const p = parents.find((x) => dynastyKey(x) === key)!;
             const role = p.dynastyRole ? DYNASTY_ROLES[p.dynastyRole].noun.toLocaleLowerCase() : '';
-            return { key, title: dynastyPhrase({ name: p.dynasty! }), sub: `Like ${shortName(p)}${role ? `, its ${role}` : ''}` };
+            const crest = saveGame?.dynastyStanding?.[key]?.crest;
+            return { key, title: dynastyPhrase({ name: p.dynasty! }), sub: `Like ${shortName(p)}${role ? `, its ${role}` : ''}`, ...(crest ? { crest } : {}) };
           });
     // Or none (user, Nov 29): a baby you plan outside both.
     if (dynasties.length) dynasties.push({ key: '', title: 'No dynasty', sub: 'Joins neither dynasty' });
@@ -3163,7 +3147,7 @@ export function useWhiteboard() {
       count: infantHouseMenu.count,
       limit: householdLimit,
     };
-  }, [infantHouseMenu, byid, babySurnames, homeSizes, householdLimit]);
+  }, [infantHouseMenu, byid, babySurnames, homeSizes, householdLimit, saveGame]);
 
   const handleConnectClick = useCallback(
     (n: SimNode, clientX: number, clientY: number, stageRect: DOMRect) => {
