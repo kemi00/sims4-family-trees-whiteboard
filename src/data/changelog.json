@@ -1,6 +1,16 @@
 {
  "entries": [
   {
+   "sha": "4d3df62",
+   "date": "2026-12-02",
+   "text": "Plan several babies at once: New baby in the \uff0b menus has a count, with a little pram for each baby. Where they live, their last name and their dynasty are asked once for all of them, and each home shows how many would live there, in amber past your household limit."
+  },
+  {
+   "sha": "9717f11",
+   "date": "2026-12-02",
+   "text": "Counting tries for a baby is put away for now: it needed every try logged by hand. Tries you already logged are kept."
+  },
+  {
    "sha": "db610ab",
    "date": "2026-12-02",
    "text": "The relation tabs now show in the household view too: click a sim and each relative\u2019s card says what they are to them, wherever they live on the board."
