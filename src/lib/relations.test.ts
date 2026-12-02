@@ -65,13 +65,13 @@ describe('relationsFrom: the Goths', () => {
 
   it('names everyone from Cassandra, the game’s family with a dot', () => {
     assert.deepEqual(labels('Cassandra', nodes, edges), {
-      Prudence: 'Great-grandmother',
-      Simon: 'Great-grandfather',
-      Cornelia: 'Grandmother',
+      Prudence: 'Great-grandparent',
+      Simon: 'Great-grandparent',
+      Cornelia: 'Grandparent',
       Agnes: 'Great-aunt',
-      Mortimer: 'Father',
-      Bella: 'Mother',
-      Alexander: 'Brother',
+      Mortimer: 'Parent',
+      Bella: 'Parent',
+      Alexander: 'Sibling',
     });
     const r = relationsFrom('Cassandra', nodes, edges);
     assert.equal(r.get('Cornelia')!.mark, 'game');
@@ -82,15 +82,15 @@ describe('relationsFrom: the Goths', () => {
   it('gives a spouse’s family the in-law words, and the rest the partner’s name', () => {
     assert.deepEqual(labels('Bella', nodes, edges), {
       Mortimer: 'Husband',
-      Cassandra: 'Daughter',
-      Alexander: 'Son',
-      Cornelia: 'Mother-in-law',
+      Cassandra: 'Child',
+      Alexander: 'Child',
+      Cornelia: 'Parent-in-law',
       Agnes: 'Mortimer’s aunt',
-      Prudence: 'Mortimer’s grandmother',
-      Simon: 'Mortimer’s grandfather',
+      Prudence: 'Mortimer’s grandparent',
+      Simon: 'Mortimer’s grandparent',
     });
     assert.equal(relationsFrom('Bella', nodes, edges).get('Mortimer')!.mark, 'married');
-    assert.equal(labels('Cornelia', nodes, edges).Bella, 'Daughter-in-law');
+    assert.equal(labels('Cornelia', nodes, edges).Bella, 'Child-in-law');
     assert.equal(labels('Agnes', nodes, edges).Bella, 'Mortimer’s wife');
     assert.equal(labels('Agnes', nodes, edges).Cassandra, 'Great-niece');
   });
@@ -99,12 +99,12 @@ describe('relationsFrom: the Goths', () => {
     const r = relationsFrom('Cassandra', nodes, edges);
     assert.equal(
       r.get('Agnes')!.how,
-      'Agnes is Cassandra’s great-aunt.\nMortimer is Cassandra’s father, Cornelia is Mortimer’s mother, Agnes is Cornelia’s sister.',
+      'Agnes is Cassandra’s great-aunt.\nMortimer is Cassandra’s parent, Cornelia is Mortimer’s parent, Agnes is Cornelia’s sibling.',
     );
-    assert.equal(r.get('Bella')!.how, 'Bella is Cassandra’s mother.');
+    assert.equal(r.get('Bella')!.how, 'Bella is Cassandra’s parent.');
     assert.equal(
       relationsFrom('Bella', nodes, edges).get('Agnes')!.how,
-      'Agnes is Mortimer’s aunt.\nMortimer is Bella’s husband, Cornelia is Mortimer’s mother, Agnes is Cornelia’s sister.',
+      'Agnes is Mortimer’s aunt.\nMortimer is Bella’s husband, Cornelia is Mortimer’s parent, Agnes is Cornelia’s sibling.',
     );
   });
 });
@@ -124,9 +124,9 @@ describe('relationsFrom: harder families', () => {
       parent('Dina2', 'Kid2'),
     ];
     const r = relationsFrom('Kid1', nodes, edges).get('Kid2')!;
-    assert.equal(r.label, 'Half-brother · first cousin');
+    assert.equal(r.label, 'Half-sibling · first cousin');
     assert.equal(r.mark, 'game');
-    assert.match(r.how, /^Kid2 is Kid1’s half-brother and first cousin\./);
+    assert.match(r.how, /^Kid2 is Kid1’s half-sibling and first cousin\./);
   });
 
   it('names step-family through a marriage, and a half-brother who is a stepfather too', () => {
@@ -141,51 +141,54 @@ describe('relationsFrom: harder families', () => {
       link('divorced', 'Dad', 'Old'),
     ];
     assert.deepEqual(labels('Me', nodes, edges), {
-      Mum: 'Mother',
-      Dad: 'Father',
-      Step: 'Stepfather',
-      StepKid: 'Stepsister',
+      Mum: 'Parent',
+      Dad: 'Parent',
+      Step: 'Step-parent',
+      StepKid: 'Step-sibling',
       Old: 'Dad’s ex-wife',
     });
     assert.deepEqual(labels('Step', nodes, edges), {
       Mum: 'Wife',
-      Me: 'Stepdaughter',
-      StepKid: 'Daughter',
+      Me: 'Step-child',
+      StepKid: 'Child',
       Ex: 'Co-parent',
     });
     assert.equal(labels('Mum', nodes, edges).Dad, 'Ex-husband');
     // A father's son with another woman, who then married the first child's mother.
     const half = [sim('A', 'Female'), sim('F', 'Male'), sim('B', 'Female'), sim('Son', 'Male'), sim('Kid', 'Female')];
     const tangled = [parent('F', 'Kid'), parent('A', 'Kid'), parent('F', 'Son'), parent('B', 'Son'), link('marriage', 'A', 'Son')];
-    assert.equal(labels('Kid', half, tangled).Son, 'Half-brother · stepfather');
+    assert.equal(labels('Kid', half, tangled).Son, 'Half-sibling · step-parent');
   });
 
-  it('uses neutral words for a sim who is neither female nor male', () => {
-    const nodes = [sim('P', 'Female'), sim('Q', 'Male'), sim('R', 'Non-binary'), sim('S', 'Female'), sim('T', 'Female')];
-    const edges = [parent('P', 'R'), parent('Q', 'R'), parent('P', 'S'), parent('Q', 'S'), parent('S', 'T')];
+  it('says parent, child and sibling for anyone, and aunts by their gender', () => {
+    const nodes = [sim('P', 'Female'), sim('Q', 'Male'), sim('R', 'Non-binary'), sim('S', 'Female'), sim('T', 'Female'), sim('U', 'Male')];
+    const edges = [parent('P', 'R'), parent('Q', 'R'), parent('P', 'S'), parent('Q', 'S'), parent('S', 'T'), parent('R', 'U')];
     assert.equal(labels('S', nodes, edges).R, 'Sibling');
+    assert.equal(labels('R', nodes, edges).P, 'Parent');
+    assert.equal(labels('P', nodes, edges).T, 'Grandchild');
+    assert.equal(labels('U', nodes, edges).S, 'Aunt');
     assert.equal(labels('T', nodes, edges).R, 'Parent’s sibling');
-    assert.equal(labels('R', nodes, edges).P, 'Mother');
+    assert.equal(labels('S', nodes, edges).U, 'Nephew');
   });
 
   it('marks a secret parent and says adopted in the tip only', () => {
     const nodes = [sim('Mum', 'Female'), sim('Secret', 'Male'), sim('Kid', 'Female'), sim('Adopted', 'Male')];
     const edges = [parent('Mum', 'Kid'), parent('Secret', 'Kid', { secret: true }), parent('Mum', 'Adopted', { adopted: true })];
     const r = relationsFrom('Kid', nodes, edges);
-    assert.equal(r.get('Secret')!.label, 'Father');
+    assert.equal(r.get('Secret')!.label, 'Parent');
     assert.equal(r.get('Secret')!.secret, true);
-    assert.equal(r.get('Secret')!.how, 'Secret is Kid’s secret father. The game’s family tree doesn’t show it.');
+    assert.equal(r.get('Secret')!.how, 'Secret is Kid’s secret parent. The game’s family tree doesn’t show it.');
     const m = relationsFrom('Mum', nodes, edges).get('Adopted')!;
-    assert.equal(m.label, 'Son');
-    assert.equal(m.how, 'Adopted is Mum’s adopted son.');
-    assert.equal(relationsFrom('Adopted', nodes, edges).get('Mum')!.how, 'Mum is Adopted’s adoptive mother.');
+    assert.equal(m.label, 'Child');
+    assert.equal(m.how, 'Adopted is Mum’s adopted child.');
+    assert.equal(relationsFrom('Adopted', nodes, edges).get('Mum')!.how, 'Mum is Adopted’s adoptive parent.');
   });
 
   it('counts siblings linked on their own, with no parents on the board', () => {
     const nodes = [sim('Aunt', 'Female'), sim('Dad', 'Male'), sim('Kid', 'Male'), sim('Cousin', 'Female'), sim('Stranger', 'Male')];
     const edges = [link('sibling', 'Aunt', 'Dad'), parent('Dad', 'Kid'), parent('Aunt', 'Cousin')];
-    assert.deepEqual(labels('Kid', nodes, edges), { Dad: 'Father', Aunt: 'Aunt', Cousin: 'First cousin' });
-    assert.equal(relationsFrom('Kid', nodes, edges).get('Aunt')!.how, 'Aunt is Kid’s aunt.\nDad is Kid’s father, Aunt is Dad’s sister.');
+    assert.deepEqual(labels('Kid', nodes, edges), { Dad: 'Parent', Aunt: 'Aunt', Cousin: 'First cousin' });
+    assert.equal(relationsFrom('Kid', nodes, edges).get('Aunt')!.how, 'Aunt is Kid’s aunt.\nDad is Kid’s parent, Aunt is Dad’s sibling.');
   });
 
   it('gives a partner and secret lovers their own marks, and no one else a tab', () => {

@@ -16,7 +16,7 @@ export type RelationMark = 'game' | 'board' | 'married' | 'partner' | 'ex';
 
 /** What a sim is to the picked sim. */
 export type Relation = {
-  /** The tab's words: the closest tie, or two ("Half-sister · first cousin"). */
+  /** The tab's words: the closest tie, or two ("Half-sibling · first cousin"). */
   label: string;
   /** How the closest tie is marked. */
   mark: RelationMark;
@@ -25,7 +25,7 @@ export type Relation = {
   /**
    * The tip: what they are, then the family path that makes it so when it
    * takes more than one step ("Agnes is Cassandra’s great-aunt.\nMortimer is
-   * Cassandra’s father, Cornelia is Mortimer’s mother, Agnes is Cornelia’s sister.").
+   * Cassandra’s parent, Cornelia is Mortimer’s parent, Agnes is Cornelia’s sibling.").
    */
   how: string;
 };
@@ -36,7 +36,7 @@ type Tie = {
   rank: number;
   mark: RelationMark;
   secret?: boolean;
-  /** The tip's word, when it says more than the tab: "adopted son", "secret father". */
+  /** The tip's word, when it says more than the tab: "adopted child", "secret parent". */
   tip?: string;
   /** The word names who they are family through ("Mortimer’s aunt"), so the tip doesn't say whose. */
   named?: true;
@@ -75,16 +75,18 @@ const nameOf = (n: SimNode | undefined) => (n ? n.first.trim() || cardName(n) : 
  * Sims who aren't family get no entry.
  *
  * Blood ties are counted from each closest shared ancestor, so a sim can be
- * two things at once (a half-brother and a first cousin, when a father had
+ * two things at once (a half-sibling and a first cousin, when a father had
  * children with two sisters), and siblings who share one of their two
  * parents are half-siblings. Then the couple's own link (wife, partner,
- * ex-husband), step-family through a marriage (stepmother, stepdaughter,
- * stepbrother), co-parents, and in-laws: the game's own words for a
- * spouse's parents and siblings and a child's or sibling's spouse, and the
- * partner's name for the rest ("Mortimer’s aunt", "Cornelia’s husband"),
- * which says the path too. Words follow the relative's gender, and are
- * neutral when it isn't Female or Male ("parent", "sibling", "parent’s
- * sibling"). Adopted children get the same words; the tip says adopted.
+ * ex-husband), step-family through a marriage (step-parent, step-child,
+ * step-sibling), co-parents, and in-laws: parent-in-law, sibling-in-law and
+ * child-in-law, and the partner's name for the rest ("Mortimer’s aunt",
+ * "Cornelia’s husband"), which says the path too. Parents, children and
+ * siblings are those words for anyone, as are their grand- and great- and
+ * step- and in-law forms ("grandparent", "half-sibling"); the rest follow
+ * the relative's gender ("aunt", "nephew", "wife"), and are neutral when it
+ * isn't Female or Male ("parent’s sibling", "spouse"). Adopted children
+ * get the same words; the tip says adopted.
  */
 export function relationsFrom(id: string, nodes: readonly SimNode[], edges: readonly Edge[]): Map<string, Relation> {
   const out = new Map<string, Relation>();
@@ -189,8 +191,10 @@ export function relationsFrom(id: string, nodes: readonly SimNode[], edges: read
   const isHalf = (x: string, y: string) => real(x).length >= 2 && real(y).length >= 2 && sharedParents(x, y).length === 1;
   const word = (k: { u: number; d: number }, x: string, from: string) => {
     const n = byId.get(x);
-    if (k.u === 1 && k.d === 1 && isHalf(from, x)) return g(n, 'half-sister', 'half-brother', 'half-sibling');
-    return kinText({ up: k.u, down: k.d }, n?.gender ?? '');
+    if (k.u === 1 && k.d === 1 && isHalf(from, x)) return 'half-sibling';
+    // Parents, children, siblings and the grand- and great- of them: the same word for anyone.
+    const neutral = k.u === 0 || k.d === 0 || (k.u === 1 && k.d === 1);
+    return kinText({ up: k.u, down: k.d }, neutral ? '' : (n?.gender ?? ''));
   };
   const closest = (list: { u: number; d: number }[]) =>
     [...list].sort((p, q) => Math.min(p.u, p.d) - Math.min(q.u, q.d) || p.u + p.d - (q.u + q.d))[0];
@@ -235,10 +239,10 @@ export function relationsFrom(id: string, nodes: readonly SimNode[], edges: read
   for (const p of mine) {
     for (const c of couples.get(p) ?? []) {
       if (c.type !== 'marriage' || mine.includes(c.other)) continue;
-      add(c.other, { word: g(byId.get(c.other), 'stepmother', 'stepfather', 'step-parent'), rank: 500, mark: 'board' });
+      add(c.other, { word: 'step-parent', rank: 500, mark: 'board' });
       for (const s of children.get(c.other) ?? []) {
         if (sharedParents(id, s).length) continue;
-        add(s, { word: g(byId.get(s), 'stepsister', 'stepbrother', 'step-sibling'), rank: 520, mark: 'board' });
+        add(s, { word: 'step-sibling', rank: 520, mark: 'board' });
       }
     }
   }
@@ -246,7 +250,7 @@ export function relationsFrom(id: string, nodes: readonly SimNode[], edges: read
     if (c.type !== 'marriage') continue;
     for (const s of children.get(c.other) ?? []) {
       if (real(s).includes(id)) continue;
-      add(s, { word: g(byId.get(s), 'stepdaughter', 'stepson', 'step-child'), rank: 510, mark: 'board' });
+      add(s, { word: 'step-child', rank: 510, mark: 'board' });
     }
   }
 
@@ -260,9 +264,9 @@ export function relationsFrom(id: string, nodes: readonly SimNode[], edges: read
       const n = byId.get(x);
       const w =
         c.type === 'marriage' && k.u === 1 && k.d === 0
-          ? g(n, 'mother-in-law', 'father-in-law', 'parent-in-law')
+          ? 'parent-in-law'
           : c.type === 'marriage' && k.u === 1 && k.d === 1
-            ? g(n, 'sister-in-law', 'brother-in-law', 'sibling-in-law')
+            ? 'sibling-in-law'
             : `${nameOf(partner)}’s ${word(k, x, c.other)}`;
       const named = w.startsWith(`${nameOf(partner)}’s `);
       add(x, { word: w, rank: 1000 + Math.min(k.u, k.d) * 10 + k.u + k.d, mark: 'board', ...(named ? { named } : {}) });
@@ -278,9 +282,9 @@ export function relationsFrom(id: string, nodes: readonly SimNode[], edges: read
       const n = byId.get(x);
       const w =
         c.type === 'marriage' && k.u === 0 && k.d === 1
-          ? g(n, 'daughter-in-law', 'son-in-law', 'child-in-law')
+          ? 'child-in-law'
           : c.type === 'marriage' && k.u === 1 && k.d === 1
-            ? g(n, 'sister-in-law', 'brother-in-law', 'sibling-in-law')
+            ? 'sibling-in-law'
             : `${nameOf(byId.get(c.other))}’s ${c.type === 'marriage' ? spouseWord(n) : c.type === 'romance' ? 'partner' : g(n, 'ex-wife', 'ex-husband', 'ex')}`;
       const named = w.startsWith(`${nameOf(byId.get(c.other))}’s `);
       const t: Tie = { word: w, rank: 1000 + Math.min(k.u, k.d) * 10 + k.u + k.d, mark: 'board', ...(named ? { named } : {}) };
@@ -321,7 +325,7 @@ export function relationsFrom(id: string, nodes: readonly SimNode[], edges: read
 
 /**
  * The family path from `id` to each relative, one step at a time, for the
- * tip: "Mortimer is Cassandra’s father, Cornelia is Mortimer’s mother".
+ * tip: "Mortimer is Cassandra’s parent, Cornelia is Mortimer’s parent".
  * Steps go to a parent, a sibling, a partner, then a child, so the shortest
  * path keeps to the family's own line where it can.
  */
@@ -367,11 +371,11 @@ function familyPaths(
     const half = how === 'sibling' && real(from).length >= 2 && real(to).length >= 2 && real(from).filter((p) => real(to).includes(p)).length === 1;
     const w =
       how === 'parent'
-        ? g(n, 'mother', 'father', 'parent')
+        ? 'parent'
         : how === 'child'
-          ? g(n, 'daughter', 'son', 'child')
+          ? 'child'
           : how === 'sibling'
-            ? (half ? 'half-' : '') + g(n, 'sister', 'brother', 'sibling')
+            ? `${half ? 'half-' : ''}sibling`
             : how === 'marriage'
               ? g(n, 'wife', 'husband', 'spouse')
               : how === 'romance'
