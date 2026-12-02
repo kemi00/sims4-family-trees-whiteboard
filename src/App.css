@@ -1314,12 +1314,12 @@ svg{width:100%;height:100%;display:block;touch-action:none}
 .prams svg{flex:none;width:15px;height:15px}
 .babynew .prams{color:var(--accent-soft-hi)}
 .countstep{flex:none;display:inline-flex;align-items:center;gap:4px}
-.menu .countstep button{flex:none;display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;margin:0;padding:0;border:1px solid var(--rule);border-radius:50%;background:#fff;color:var(--ink)}
+.menu .countstep button{flex:none;display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;margin:0;padding:0;border:1px solid var(--rule);border-radius:7px;background:#fff;color:var(--ink)}
 .countstep button svg{width:12px;height:12px}
 .countstep__n{width:22px;text-align:center;font-size:14px;font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums}
 .menu .countstep button:disabled{opacity:.4;cursor:default}
 @media (hover:hover){.menu .countstep button:hover:not(:disabled){background:var(--hover)}}
-/* On the blue New baby row: soft see-through circles, white marks. */
+/* On the blue New baby row: soft see-through squares, white marks. */
 .menu .babynew .countstep button{border-color:transparent;background:#ffffff33;color:#fff}
 .babynew .countstep__n{color:#fff}
 @media (hover:hover){.menu .babynew .countstep button:hover:not(:disabled){background:#ffffff52}}
@@ -1339,7 +1339,7 @@ svg{width:100%;height:100%;display:block;touch-action:none}
 .cmenu__size{flex:none;display:inline-flex;align-items:center;justify-content:center;gap:3px;min-width:58px;height:22px;box-sizing:border-box;padding:0 7px;border-radius:999px;background:var(--chip);color:var(--ink-2);font-size:11px;font-weight:600;font-variant-numeric:tabular-nums}
 .cmenu__size--over{background:var(--warn-soft);color:var(--warn)}
 .cmenu__size svg{width:11px;height:11px}
-@media (pointer:coarse){.countstep{gap:6px}.menu .countstep button{width:40px;height:40px}.countstep button svg{width:15px;height:15px}.countstep__n{width:24px}.babynew{height:62px}.babycount{height:52px}}
+@media (pointer:coarse){.countstep{gap:6px}.menu .countstep button{width:40px;height:40px;border-radius:9px}.countstep button svg{width:15px;height:15px}.countstep__n{width:24px}.babynew{height:62px}.babycount{height:52px}}
 /* The ＋'s New baby: the step that plans, filled blue. */
 /* A card's ＋, its other parent: No one yet beside Pick a sim, or the one picked with a way to take them off. */
 .pmenu__kinds.cmenu__others{margin:0 0 6px}

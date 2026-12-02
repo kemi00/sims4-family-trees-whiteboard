@@ -19,7 +19,8 @@ export function Prams({ count, pet = false }: { count: number; pet?: boolean }) 
 }
 
 /**
- * − n ＋: how many babies, 1 to MAX_BABIES. Its width never changes, so the
+ * − n ＋: how many babies, 1 to MAX_BABIES, on two rounded squares (the
+ * user's pick over circles and a capsule). Its width never changes, so the
  * buttons stay under the pointer while you count.
  */
 export function CountStepper({ count, onChange, what }: { count: number; onChange: (count: number) => void; what: string }) {
