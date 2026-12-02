@@ -1301,12 +1301,34 @@ svg{width:100%;height:100%;display:block;touch-action:none}
 .cmenu__sub{font-size:11px;font-weight:400;color:var(--ink-2)}
 .menu .cmenu__pick[aria-checked=true]{background:var(--accent-soft);border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
 .menu .cmenu__pick[aria-checked=true]:hover{background:var(--accent-soft-hi)}
+/* New baby, with how many: a fixed row whatever the count (a pram each), so nothing moves as you count. */
+.babynew{display:flex;align-items:center;gap:10px;height:58px;box-sizing:border-box;margin:6px 0 4px;padding:0 8px 0 10px;border-radius:var(--r-control);background:var(--accent)}
+.babynew:has(.babynew__go:hover){background:var(--accent-strong)}
+.babynew:has(.babynew__go:focus-visible){box-shadow:0 0 0 3px var(--accent-ring)}
+.menu .babynew__go:focus-visible{box-shadow:none}
+.menu .babynew__go{flex:1 1 auto;min-width:0;height:100%;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:4px;margin:0;padding:0;border:0;background:none;color:#fff;text-align:left;cursor:pointer}
+.babynew__title{display:flex;align-items:center;gap:6px;height:18px;font-size:13px;font-weight:700;white-space:nowrap}
+.babynew__title svg{flex:none;width:13px;height:13px}
+.prams{display:flex;align-items:center;gap:3px;height:16px;overflow:hidden;white-space:nowrap}
+.prams svg{flex:none;width:15px;height:15px}
+.babynew .prams{color:var(--accent-soft-hi)}
+.countstep{flex:none;display:inline-flex;align-items:center;justify-content:space-between;width:88px;height:30px;box-sizing:border-box;border:1px solid var(--rule);border-radius:999px;background:#fff}
+.menu .countstep button{flex:none;width:30px;height:28px;margin:0;padding:0;border:0;border-radius:999px;background:none;color:var(--ink)}
+.menu .countstep button:hover:not(:disabled){background:var(--hover)}
+.menu .countstep button:disabled{color:var(--press-line);cursor:default}
+.countstep button svg{width:13px;height:13px}
+.countstep__n{width:24px;text-align:center;font-size:14px;font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums}
+/* The questions page's count: the same prams and stepper, quieter. */
+.babycount{display:flex;align-items:center;gap:10px;height:42px;box-sizing:border-box;margin:0 0 8px;padding:0 6px 0 10px;border-radius:var(--r-control);background:var(--chip)}
+.babycount .prams{flex:1 1 auto;min-width:0;color:var(--ink-2)}
+/* A home to pick, with how many would live there: amber past the household limit. */
+.menu .cmenu__pick--home{flex-direction:row;align-items:center;gap:8px}
+.cmenu__text{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:2px}
+.cmenu__size{flex:none;display:inline-flex;align-items:center;justify-content:center;gap:3px;min-width:58px;height:22px;box-sizing:border-box;padding:0 7px;border-radius:999px;background:var(--chip);color:var(--ink-2);font-size:11px;font-weight:600;font-variant-numeric:tabular-nums}
+.cmenu__size--over{background:var(--warn-soft);color:var(--warn)}
+.cmenu__size svg{width:11px;height:11px}
+@media (pointer:coarse){.countstep{width:116px;height:40px}.menu .countstep button{width:40px;height:38px}.babynew{height:62px}.babycount{height:50px}}
 /* The ＋'s New baby: the step that plans, filled blue. */
-.menu .cmenu__pick--new{background:var(--accent);border-color:var(--accent)}
-.menu .cmenu__pick--new:hover:not(:disabled){background:var(--accent-strong);border-color:var(--accent-strong)}
-.menu .cmenu__pick--new .cmenu__title{display:flex;align-items:center;gap:6px;color:#fff}
-.cmenu__pick--new .cmenu__title svg{flex:none;width:13px;height:13px}
-.menu .cmenu__pick--new .cmenu__sub{color:var(--accent-soft-hi)}
 /* A card's ＋, its other parent: No one yet beside Pick a sim, or the one picked with a way to take them off. */
 .pmenu__kinds.cmenu__others{margin:0 0 6px}
 .menu .cmenu__others .pmenu__kind{display:flex;align-items:center;justify-content:center;gap:5px}
@@ -1343,10 +1365,6 @@ svg{width:100%;height:100%;display:block;touch-action:none}
 .cnx__go{flex:none;width:14px;height:14px;color:var(--ink-3)}
 .menu .cnx__other{display:flex;align-items:center;justify-content:flex-start;gap:10px;margin:4px 0 0;padding:7px 10px;border-radius:var(--r-control);background:none;color:var(--ink-2);font-size:12px;font-weight:600}
 .menu .cnx__other:hover{background:var(--hover);color:var(--ink)}
-.menu .cnx__new{display:flex;align-items:center;justify-content:flex-start;gap:10px;margin:10px 0 0;padding:9px 10px;border:1px solid var(--accent);border-radius:var(--r-control);background:var(--accent);color:#fff}
-.menu .cnx__new:hover{background:var(--accent-strong);border-color:var(--accent-strong)}
-.menu .cnx__new .cnx__sub{color:var(--accent-soft-hi)}
-.menu .cnx__new > svg{flex:none;width:16px;height:16px}
 .cnx .pmenu__search{margin-top:2px}
 .cnx .pmenu__list{margin-top:6px}
 @media (pointer:coarse){.menu .cnx__switch{min-height:44px;padding:0 4px}.menu .cnx__tile{min-height:52px}}

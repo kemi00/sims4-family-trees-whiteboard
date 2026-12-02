@@ -4,22 +4,29 @@ import { CloseButton } from './CloseButton.tsx';
 import { useFitMenuInStage } from '../hooks/useFitMenuInStage.ts';
 import type { InfantChoices } from '../hooks/useWhiteboard.ts';
 import { useLightDismiss } from '../hooks/useLightDismiss.ts';
+import { sizeOfLimit } from '../lib/whereTheyLive.ts';
+import { Warning } from '../icons.ts';
+import { CountStepper, Prams } from './BabyCount.tsx';
 
 type Props = InfantChoices & {
   left: number;
   top: number;
-  onPick: (gid: string, sur: string, dynasty?: string | null) => void;
+  onPick: (gid: string, sur: string, dynasty: string | null | undefined, count: number) => void;
   onCancel: () => void;
 };
 
 /**
- * A couple's new baby, when there is something to settle first: where it
- * lives, when the parents live apart; which last name it takes, when
- * theirs differ; and which dynasty it joins, when they are in two (the
- * game asks that at birth), or none. One question: a click on an answer
- * plans the baby. More: pick one of each, then "Plan the baby".
+ * A couple's new baby, or several, when there is something to settle
+ * first: where they live, when the parents live apart; which last name
+ * they take, when theirs differ; and which dynasty they join, when the
+ * parents are in two (the game asks that at birth), or none. Asked once
+ * for every baby: the count (from the ＋ menu) can change here too, and
+ * each home says how many will live there with them, amber past the
+ * household limit. One question: a click on an answer plans them. More:
+ * pick one of each, then "Plan". Nothing here changes size as the count
+ * does: the questions say "they" for any number.
  */
-export function InfantHouseMenu({ left, top, title, homes, surnames, surFor, dynasties, onPick, onCancel }: Props) {
+export function InfantHouseMenu({ left, top, title, homes, surnames, surFor, dynasties, count: asked, limit, onPick, onCancel }: Props) {
   const { compact, ref, style, sheet } = useFitMenuInStage(left, top);
   useLightDismiss(ref, onCancel);
   const firstRef = useRef<HTMLButtonElement>(null);
@@ -32,6 +39,7 @@ export function InfantHouseMenu({ left, top, title, homes, surnames, surFor, dyn
   const [sur, setSur] = useState<string | null>(null);
   /** The dynasty picked ('' for none), null till one is. */
   const [dyn, setDyn] = useState<string | null>(null);
+  const [count, setCount] = useState(asked);
   useEffect(() => {
     // A frame later: the menu is hidden while it measures where it fits.
     const f = requestAnimationFrame(() => firstRef.current?.focus());
@@ -43,9 +51,9 @@ export function InfantHouseMenu({ left, top, title, homes, surnames, surFor, dyn
     e.stopPropagation();
     onCancel();
   };
-  const pickHome = (g: string) => (both ? setGid(g) : onPick(g, surFor[g] ?? ''));
-  const pickSur = (s: string) => (both ? setSur(s) : onPick(homes[0]!.gid, s));
-  const pickDyn = (k: string) => (both ? setDyn(k) : onPick(homes[0]!.gid, surFor[homes[0]!.gid] ?? '', k));
+  const pickHome = (g: string) => (both ? setGid(g) : onPick(g, surFor[g] ?? '', undefined, count));
+  const pickSur = (s: string) => (both ? setSur(s) : onPick(homes[0]!.gid, s, undefined, count));
+  const pickDyn = (k: string) => (both ? setDyn(k) : onPick(homes[0]!.gid, surFor[homes[0]!.gid] ?? '', k, count));
   const ready = (!askHome || !!gid) && (!askSur || !!sur) && (!askDyn || dyn !== null);
   return (
     <div
@@ -62,27 +70,50 @@ export function InfantHouseMenu({ left, top, title, homes, surnames, surFor, dyn
         <b>{title}</b>
         <CloseButton label="Close" onClick={onCancel} />
       </div>
+      <div className="babycount">
+        <Prams count={count} />
+        <CountStepper count={count} onChange={setCount} what="babies" />
+      </div>
       {askHome && (
-        <div role={both ? 'radiogroup' : 'group'} aria-label="Where will the baby live?">
-          <p className="pmenu__ask">Where will the baby live?</p>
-          {homes.map((h, i) => (
-            <button
-              key={h.gid}
-              ref={i === 0 ? firstRef : undefined}
-              type="button"
-              className="cmenu__pick"
-              {...(both ? { role: 'radio', 'aria-checked': gid === h.gid } : {})}
-              onClick={() => pickHome(h.gid)}
-            >
-              <span className="cmenu__title">{h.title}</span>
-              <span className="cmenu__sub">{h.sub}</span>
-            </button>
-          ))}
+        <div role={both ? 'radiogroup' : 'group'} aria-label="Where will they live?">
+          <p className="pmenu__ask">Where will they live?</p>
+          {homes.map((h, i) => {
+            const after = h.size === undefined ? null : h.size + count;
+            const over = after !== null && limit !== null && after > limit;
+            return (
+              <button
+                key={h.gid}
+                ref={i === 0 ? firstRef : undefined}
+                type="button"
+                className="cmenu__pick cmenu__pick--home"
+                {...(both ? { role: 'radio', 'aria-checked': gid === h.gid } : {})}
+                onClick={() => pickHome(h.gid)}
+              >
+                <span className="cmenu__text">
+                  <span className="cmenu__title">{h.title}</span>
+                  <span className="cmenu__sub">{h.sub}</span>
+                </span>
+                {after !== null && (
+                  <span
+                    className={over ? 'cmenu__size cmenu__size--over' : 'cmenu__size'}
+                    data-tip={
+                      over
+                        ? `With them, ${after} would live there: past your household limit of ${limit}`
+                        : `With them, ${after} would live there`
+                    }
+                  >
+                    {over && <Warning aria-hidden="true" weight="fill" />}
+                    {sizeOfLimit(after, limit)}
+                  </span>
+                )}
+              </button>
+            );
+          })}
         </div>
       )}
       {askSur && (
-        <div role={both ? 'radiogroup' : 'group'} aria-label="Which last name will the baby have?">
-          <p className="pmenu__ask">Which last name will the baby have?</p>
+        <div role={both ? 'radiogroup' : 'group'} aria-label="Which last name will they have?">
+          <p className="pmenu__ask">Which last name will they have?</p>
           {surnames.map((s, i) => (
             <button
               key={s.sur}
@@ -99,8 +130,8 @@ export function InfantHouseMenu({ left, top, title, homes, surnames, surFor, dyn
         </div>
       )}
       {askDyn && (
-        <div role={both ? 'radiogroup' : 'group'} aria-label="Which dynasty will the baby join?">
-          <p className="pmenu__ask">Which dynasty will the baby join?</p>
+        <div role={both ? 'radiogroup' : 'group'} aria-label="Which dynasty will they join?">
+          <p className="pmenu__ask">Which dynasty will they join?</p>
           {dynasties.map((d, i) => (
             <button
               key={d.key || 'none'}
@@ -124,13 +155,13 @@ export function InfantHouseMenu({ left, top, title, homes, surnames, surFor, dyn
           onClick={() => {
             const g = gid ?? homes[0]?.gid;
             if (!ready || !g) return;
-            onPick(g, sur ?? surFor[g] ?? '', dyn);
+            onPick(g, sur ?? surFor[g] ?? '', dyn, count);
           }}
         >
-          Plan the baby
+          {count === 1 ? 'Plan the baby' : `Plan ${count} babies`}
         </button>
       )}
-      <p className="pmenu__hint">The baby is part of your plan until a save shows them.</p>
+      <p className="pmenu__hint">Every baby gets these answers, planned until a save shows them. Change one later in their editor.</p>
     </div>
   );
 }

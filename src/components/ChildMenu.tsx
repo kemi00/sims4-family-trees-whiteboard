@@ -4,6 +4,8 @@ import { CloseButton } from './CloseButton.tsx';
 import { dynastyNames } from '../lib/generations.ts';
 import { dynastyRiskMap } from '../lib/dynastyMenu.ts';
 import { MoveInAsk } from './MoveInAsk.tsx';
+import { NewBabyRow } from './BabyCount.tsx';
+import { youngWord, youngWords } from '../lib/pets.ts';
 import { SimCard } from './SimCard.tsx';
 import { CaretLeft, Plus, X } from '../icons.ts';
 import { useFitMenuInStage } from '../hooks/useFitMenuInStage.ts';
@@ -26,7 +28,8 @@ type Props = {
   unborn: ReadonlySet<string>;
   /** When the adopters are grown for it, a sentence: "Ready when Rashidah is a Young Adult: in 7 days of playing the Watson Family." Empty when nothing waits. */
   readyWhen: (ids: readonly string[]) => string;
-  onNewSim: () => void;
+  /** Plan `count` new babies of the parents (one, or several at once). */
+  onNewSim: (count: number) => void;
   onAdoptStep: (step: ChildMenuState['step']) => void;
   /** From a card's ＋: the other parent, picked by name (or on the board, through the stage). */
   onOtherParent: (id: string) => void;
@@ -77,6 +80,8 @@ export function ChildMenu({
   const listId = useId();
   const [query, setQuery] = useState('');
   const [active, setActive] = useState(0);
+  /** How many new babies: the New baby row's count. */
+  const [babies, setBabies] = useState(1);
   const inputRef = useRef<HTMLInputElement>(null);
   const firstRef = useRef<HTMLButtonElement>(null);
   const adopters = menu.parents.map((id) => byid[id]).filter((n): n is SimNode => !!n);
@@ -243,13 +248,13 @@ export function ChildMenu({
             )}
           </>
         )}
-        <button ref={firstRef} type="button" className="cmenu__pick cmenu__pick--new" onClick={onNewSim}>
-          <span className="cmenu__title">
-            <Plus aria-hidden="true" weight="bold" />
-            New baby
-          </span>
-          <span className="cmenu__sub">{couple && asksOther ? 'A planned baby of both, not born yet' : 'A planned baby, not born yet'}</span>
-        </button>
+        <NewBabyRow
+          firstRef={firstRef}
+          count={babies}
+          onCount={setBabies}
+          onPlan={() => onNewSim(babies)}
+          {...(me.species ? { young: youngWord(me.species), youngs: youngWords(me.species), pet: true } : {})}
+        />
         <button
           type="button"
           className="cmenu__pick"
@@ -264,6 +269,7 @@ export function ChildMenu({
           </span>
           {ready && <span className="cmenu__when">{ready}</span>}
         </button>
+        <p className="pmenu__hint">{`New ${me.species ? youngWords(me.species) : 'babies'} are planned until a save shows them.`}</p>
       </>,
     );
   }

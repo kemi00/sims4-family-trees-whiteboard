@@ -39,6 +39,12 @@ export function youngWord(species: string | undefined): string {
   return (petKind(species)?.young ?? 'baby').toLowerCase();
 }
 
+/** The young of a kind, for several: "kittens", "puppies", "foals". */
+export function youngWords(species: string | undefined): string {
+  const one = youngWord(species);
+  return /[^aeiou]y$/.test(one) ? `${one.slice(0, -1)}ies` : `${one}s`;
+}
+
 /**
  * The pets you can add: those whose pack isn't switched off in Games (a
  * save switches off the packs it shows you don't have).

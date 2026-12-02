@@ -2799,14 +2799,14 @@ export function WhiteboardStage({ wb, svgRef, stageRef, tipsReady, onOpenSave, o
           saveGame={wb.saveGame}
           unborn={wb.plannedChildIds}
           readyWhen={wb.readyWhenOf}
-          onNewSim={() => {
+          onNewSim={(count) => {
             const { parents, couple, x, y } = wb.childMenu!;
             wb.closeChildMenu();
             // A couple's baby may ask which household; it asks where this menu was.
             // Two parents, a couple's or a card's sim and the other parent picked.
             if (parents.length === 2) {
-              wb.requestInfantOfCouple(parents[0]!, parents[1]!, couple?.rx ?? 0, couple?.ry ?? 0, x, y);
-            } else wb.requestInfantOfSim(parents[0]!);
+              wb.requestInfantOfCouple(parents[0]!, parents[1]!, couple?.rx ?? 0, couple?.ry ?? 0, x, y, count);
+            } else wb.requestInfantOfSim(parents[0]!, count);
           }}
           onAdoptStep={wb.setChildMenuStep}
           onOtherParent={wb.pickOtherParent}

@@ -399,6 +399,8 @@ export const ZOOM_MAX = 4;
  * Hit targets and dashed boxes stay, so nothing about interaction changes.
  */
 export const LABEL_MIN_K = 0.25;
+/** The most babies one ＋ plans at once (a count of new babies). */
+export const MAX_BABIES = 8;
 /** Zoomed out past the cards' words, a relative's tab is its mark alone, at least this many screen px across. */
 export const RELATION_MARK_MIN_PX = 14;
 

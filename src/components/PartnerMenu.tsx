@@ -50,7 +50,8 @@ type Props = {
   cycle: (parent: string, child: string) => string | null;
   /** A co-parent picked: back to the list, a new baby of the two, or their child on the board. */
   onBack: () => void;
-  onNewBaby: () => void;
+  /** Plan `count` new babies of the two. */
+  onNewBaby: (count: number) => void;
   onPickChild: (child: string) => void;
   /** One partner moves into the other's household. */
   onMove: (mover: string, host: string) => void;

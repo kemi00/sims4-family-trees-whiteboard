@@ -1,9 +1,10 @@
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
-import { CaretLeft, Plus } from '../icons.ts';
+import { CaretLeft } from '../icons.ts';
+import { NewBabyRow } from './BabyCount.tsx';
 import { coChildSearch } from '../lib/coParents.ts';
 import { dynastyNames } from '../lib/generations.ts';
 import { dynastyRiskMap } from '../lib/dynastyMenu.ts';
-import { youngWord } from '../lib/pets.ts';
+import { youngWord, youngWords } from '../lib/pets.ts';
 import { simCardClass } from '../lib/simCard.ts';
 import type { Edge, SaveGameInfo, SimNode } from '../types/whiteboard.ts';
 import { CloseButton } from './CloseButton.tsx';
@@ -22,7 +23,8 @@ type Props = {
   /** A phone's sheet: no focus in the search, or the keyboard covers the board. */
   compact: boolean;
   onBack: () => void;
-  onNewBaby: () => void;
+  /** Plan `count` new babies of the two. */
+  onNewBaby: (count: number) => void;
   onPick: (child: string) => void;
   onClose: () => void;
 };
@@ -37,6 +39,8 @@ export function TogetherChild({ a, b, couple, nodes, edges, saveGame, unborn, cy
   const listId = useId();
   const [query, setQuery] = useState('');
   const [active, setActive] = useState(0);
+  /** How many new babies: the New baby row's count. */
+  const [babies, setBabies] = useState(1);
   const firstRef = useRef<HTMLButtonElement>(null);
   const hits = useMemo(
     () => coChildSearch({ a: a.id, b: b.id, nodes, edges, cycle, unborn, query, game: saveGame, limit: query.trim() ? 30 : 8 }),
@@ -52,6 +56,7 @@ export function TogetherChild({ a, b, couple, nodes, edges, saveGame, unborn, cy
   }, [compact]);
   const pets = !!a.species && !!b.species;
   const young = pets ? youngWord(a.species) : 'baby';
+  const youngs = pets ? youngWords(a.species) : 'babies';
   const hit = hits[Math.min(active, hits.length - 1)];
   const optionId = (id: string) => `${listId}-${id}`;
   const onKey = (e: KeyboardEvent<HTMLInputElement>) => {
@@ -83,13 +88,7 @@ export function TogetherChild({ a, b, couple, nodes, edges, saveGame, unborn, cy
         <CloseButton label="Close" onClick={onClose} />
       </div>
       {!couple && <p className="cnx__now">Co-parents, not a couple.</p>}
-      <button ref={firstRef} type="button" className="cnx__new" onClick={onNewBaby}>
-        <Plus aria-hidden="true" weight="bold" />
-        <span className="cnx__text">
-          <span className="cnx__title">{`New ${young}`}</span>
-          <span className="cnx__sub">Planned, not born yet</span>
-        </span>
-      </button>
+      <NewBabyRow firstRef={firstRef} count={babies} onCount={setBabies} onPlan={() => onNewBaby(babies)} young={young} youngs={youngs} pet={pets} />
       <p className="cnx__label">{pets ? 'Or a pet on the board' : 'Or a sim on the board'}</p>
       <input
         className="pmenu__search"

@@ -50,6 +50,7 @@ export { MagnifyingGlass } from '@phosphor-icons/react/MagnifyingGlass';
 export { Medal } from '@phosphor-icons/react/Medal';
 export { Megaphone } from '@phosphor-icons/react/Megaphone';
 export { Minus } from '@phosphor-icons/react/Minus';
+export { PawPrint } from '@phosphor-icons/react/PawPrint';
 export { NotePencil } from '@phosphor-icons/react/NotePencil';
 export { Plus } from '@phosphor-icons/react/Plus';
 export { Scroll } from '@phosphor-icons/react/Scroll';

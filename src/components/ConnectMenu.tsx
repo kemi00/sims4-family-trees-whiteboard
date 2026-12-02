@@ -31,7 +31,8 @@ type Props = {
   onConfirm: (type: ConnectChoice) => void;
   /** Back from the child page to the links. */
   onBack: () => void;
-  onNewBaby: () => void;
+  /** Plan `count` new babies of the two. */
+  onNewBaby: (count: number) => void;
   onPickChild: (child: string) => void;
   /**
    * Set once a marriage or a romance is made between two who live apart:
