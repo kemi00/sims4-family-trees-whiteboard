@@ -1,6 +1,11 @@
 {
  "entries": [
   {
+   "sha": "56993ff",
+   "date": "2026-12-02",
+   "text": "In the generation view, click a sim to see what everyone else is to them. Each relative\u2019s card gets a little tab on top saying Mother, Great-aunt, Half-brother \u00b7 first cousin or Mortimer\u2019s aunt, and its tip explains how they\u2019re related, step by step. A dot marks family the game counts as family; a hollow dot marks family only the board knows, like step-family and in-laws."
+  },
+  {
    "sha": "7e5479a",
    "date": "2026-12-01",
    "text": "The \u2665 partner menu is half as tall: the kind of link is one row with each one\u2019s mark from the board, a padlock makes partners secret lovers, and the filters fold away under Filters. It shows the three closest first, then Show more. Co-parent finds someone to have a child with without being a couple: a new baby, or their child already on the board."
