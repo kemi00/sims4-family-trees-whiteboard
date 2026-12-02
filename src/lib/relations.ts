@@ -67,8 +67,8 @@ const and = (words: string[]) => (words.length > 2 ? `${words.slice(0, -1).join(
 const nameOf = (n: SimNode | undefined) => (n ? n.first.trim() || cardName(n) : '');
 
 /**
- * What every sim on the board is to the sim `id`, for the tabs the
- * generation view hangs on each relative's card while one sim is picked.
+ * What every sim on the board is to the sim `id`, for the tabs the board
+ * hangs on each relative's card while one sim is picked.
  * Sims who aren't family get no entry.
  *
  * Blood ties are counted from each closest shared ancestor, so a sim can be

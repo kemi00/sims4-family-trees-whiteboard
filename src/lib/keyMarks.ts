@@ -29,7 +29,7 @@ export type KeyMark =
   | 'householdWarn'
   | 'otherLink'
   | 'pastLine'
-  /** By generation with a sim picked: tabs on their relatives' cards. */
+  /** A sim picked: tabs on their relatives’ cards. */
   | 'relationTabs';
 
 export const ALL_KEY_MARKS: ReadonlySet<KeyMark> = new Set<KeyMark>([

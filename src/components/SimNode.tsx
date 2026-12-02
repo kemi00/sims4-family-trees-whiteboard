@@ -74,7 +74,7 @@ type Props = {
   /** A planned birth or couple the save just confirmed: a sparkle, for a moment. */
   celebrate?: boolean;
   /**
-   * What they are to the sim picked by generation ("Great-aunt"): a tab
+   * What they are to the one picked sim ("Great-aunt"): a tab
    * across the card's top (RelationTab), its mark alone when zoomed out.
    */
   relation?: Relation;

@@ -1705,13 +1705,12 @@ export function WhiteboardStage({ wb, svgRef, stageRef, tipsReady, onOpenSave, o
   };
 
   /**
-   * By generation, with one sim picked, what everyone else is to them: a
-   * tab across each relative's card (relationsFrom). None with more than
-   * one sim picked, or by household.
+   * With one sim picked, what everyone else is to them: a tab across each
+   * relative's card (relationsFrom), by household and by generation. None
+   * with more than one sim picked.
    */
-  const relationOf = !wb.genView
-    ? null
-    : wb.multiSel?.kind === 'nodes'
+  const relationOf =
+    wb.multiSel?.kind === 'nodes'
       ? wb.multiSel.ids.length === 1
         ? wb.multiSel.ids[0]!
         : null
