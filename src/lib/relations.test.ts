@@ -81,7 +81,7 @@ describe('relationsFrom: the Goths', () => {
 
   it('gives a spouse’s family the in-law words, and the rest the partner’s name', () => {
     assert.deepEqual(labels('Bella', nodes, edges), {
-      Mortimer: 'Husband',
+      Mortimer: 'Spouse',
       Cassandra: 'Child',
       Alexander: 'Child',
       Cornelia: 'Parent-in-law',
@@ -91,7 +91,7 @@ describe('relationsFrom: the Goths', () => {
     });
     assert.equal(relationsFrom('Bella', nodes, edges).get('Mortimer')!.mark, 'married');
     assert.equal(labels('Cornelia', nodes, edges).Bella, 'Child-in-law');
-    assert.equal(labels('Agnes', nodes, edges).Bella, 'Mortimer’s wife');
+    assert.equal(labels('Agnes', nodes, edges).Bella, 'Mortimer’s spouse');
     assert.equal(labels('Agnes', nodes, edges).Cassandra, 'Great-niece');
   });
 
@@ -104,7 +104,7 @@ describe('relationsFrom: the Goths', () => {
     assert.equal(r.get('Bella')!.how, 'Bella is Cassandra’s parent.');
     assert.equal(
       relationsFrom('Bella', nodes, edges).get('Agnes')!.how,
-      'Agnes is Mortimer’s aunt.\nMortimer is Bella’s husband, Cornelia is Mortimer’s parent, Agnes is Cornelia’s sibling.',
+      'Agnes is Mortimer’s aunt.\nMortimer is Bella’s spouse, Cornelia is Mortimer’s parent, Agnes is Cornelia’s sibling.',
     );
   });
 });
@@ -145,15 +145,15 @@ describe('relationsFrom: harder families', () => {
       Dad: 'Parent',
       Step: 'Step-parent',
       StepKid: 'Step-sibling',
-      Old: 'Dad’s ex-wife',
+      Old: 'Dad’s ex-spouse',
     });
     assert.deepEqual(labels('Step', nodes, edges), {
-      Mum: 'Wife',
+      Mum: 'Spouse',
       Me: 'Step-child',
       StepKid: 'Child',
       Ex: 'Co-parent',
     });
-    assert.equal(labels('Mum', nodes, edges).Dad, 'Ex-husband');
+    assert.equal(labels('Mum', nodes, edges).Dad, 'Ex-spouse');
     // A father's son with another woman, who then married the first child's mother.
     const half = [sim('A', 'Female'), sim('F', 'Male'), sim('B', 'Female'), sim('Son', 'Male'), sim('Kid', 'Female')];
     const tangled = [parent('F', 'Kid'), parent('A', 'Kid'), parent('F', 'Son'), parent('B', 'Son'), link('marriage', 'A', 'Son')];
