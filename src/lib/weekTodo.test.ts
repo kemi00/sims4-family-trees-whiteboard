@@ -75,6 +75,7 @@ describe('the week’s to-do', () => {
       edges: [parent('Nancy', 'Heir'), parent('Geoffrey', 'Heir'), parent('Nancy', 'Spare'), parent('Geoffrey', 'Spare'), parent('Jesminder', 'Baby'), parent('Arun', 'Baby')],
       saveGame: game(),
       scope: 'all',
+      tries: true,
     });
     assert.deepEqual(
       todo.items.filter((i) => i.kind === 'baby').map((i) => i.text),

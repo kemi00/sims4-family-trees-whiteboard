@@ -5,6 +5,7 @@ import { hasDied } from './constants.ts';
 import { TICKS_PER_DAY, clockText, dayOf, dayText, lifeView, wholeDaysText } from './lifeClock.ts';
 import { cardName, isPlannedSim } from './plan.ts';
 import { isUnhousedGid } from './unhoused.ts';
+import { PARKED } from './parked.ts';
 import type { Edge, PlannerCalendar, SaveGameInfo, SimNode } from '../types/whiteboard.ts';
 
 /** Which households the week's to-do covers: the one played last, every one played, or all. */
@@ -90,6 +91,8 @@ export function weekTodo(opts: {
   edges?: readonly Edge[];
   chronicle?: readonly ChronicleEntry[];
   scope: WeekScope;
+  /** Due days from tries logged by hand: off while that feature is parked. */
+  tries?: boolean;
 }): WeekTodo {
   const { nodes, saveGame, calendar, scope } = opts;
   const today = dayOf(saveGame.clock);
@@ -152,7 +155,7 @@ export function weekTodo(opts: {
     items.push({ key: key('baby', n.id, day), kind: 'baby', gid: n.gid, hh: n.hh, day, text: `${parents}’s baby is due ${clockText(n.pregnancy.dueAt)}` });
   }
   // Planned babies whose last try worked, with no pregnancy in the save yet: due about four days on.
-  for (const baby of nodes) {
+  for (const baby of opts.tries ?? !PARKED.babyTries ? nodes : []) {
     if (!isPlannedSim(baby) || !inScope(baby)) continue;
     const day = dueFromTries(baby.tries);
     if (day === null || day < today || day > last) continue;

@@ -1750,7 +1750,7 @@ export function SimEditor({
           })()}
           {(() => {
             // A born baby keeps the tries that led to it.
-            const tried = planned ? null : triesSummary(n.tries);
+            const tried = planned || PARKED.babyTries ? null : triesSummary(n.tries);
             if (!tried) return null;
             const days = tried.first === tried.last ? dayWithYear(tried.first, calendar ?? null) : `${dayWithYear(tried.first, calendar ?? null)} to ${dayWithYear(tried.last, calendar ?? null)}`;
             return <p className="edwhen">{`Born after ${tried.count} ${tried.count === 1 ? 'try' : 'tries'} for a baby, ${days}.`}</p>;
@@ -1769,7 +1769,7 @@ export function SimEditor({
           {!life && n.life && !isPet && n.life.stage !== n.age && (
             <div className="edhint">Changed since your save: load it again to see its days.</div>
           )}
-          {planned && plannedChild && !isPet && onAddTry && onRemoveTry && (() => {
+          {!PARKED.babyTries && planned && plannedChild && !isPet && onAddTry && onRemoveTry && (() => {
             const expecting = parentsExpecting(parentsOf(n.id, edges, byId));
             return (
               <BabyTries

@@ -10,6 +10,7 @@ import { cardTitle, titleText } from '../lib/titles.ts';
 import type { DynastyStanding, SimMarker, SimNode } from '../types/whiteboard.ts';
 import { crestPicture } from '../lib/crests.ts';
 import { markerColor, markersOf } from '../lib/markers.ts';
+import { PARKED } from '../lib/parked.ts';
 import type { Relation } from '../lib/relations.ts';
 import { RelationTab } from './RelationTab.tsx';
 
@@ -227,7 +228,7 @@ export const SimNodeView = memo(function SimNodeView({
   // A planned title is drawn as plans are: violet.
   const detailPart: Part = title?.planned && !plannedMoveIn ? { text: detail, plan: true } : { text: detail };
   // A planned baby says how many tries it has had, after its stage: "Not born yet · 2 tries".
-  const tries = isPlannedSim(n) && n.tries?.length ? `${n.tries.length} ${n.tries.length === 1 ? 'try' : 'tries'}` : '';
+  const tries = !PARKED.babyTries && isPlannedSim(n) && n.tries?.length ? `${n.tries.length} ${n.tries.length === 1 ? 'try' : 'tries'}` : '';
   const h = n.h || CARD_H;
   const role = n.dynastyRole ? DYNASTY_ROLES[n.dynastyRole] : null;
   const shownName = nameWithNick(n);
