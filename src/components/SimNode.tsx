@@ -10,6 +10,8 @@ import { cardTitle, titleText } from '../lib/titles.ts';
 import type { DynastyStanding, SimMarker, SimNode } from '../types/whiteboard.ts';
 import { crestPicture } from '../lib/crests.ts';
 import { markerColor, markersOf } from '../lib/markers.ts';
+import type { Relation } from '../lib/relations.ts';
+import { RelationTab } from './RelationTab.tsx';
 
 type Props = {
   node: SimNode;
@@ -71,6 +73,13 @@ type Props = {
   heirAfter?: { first: string; full: string };
   /** A planned birth or couple the save just confirmed: a sparkle, for a moment. */
   celebrate?: boolean;
+  /**
+   * What they are to the sim picked by generation ("Great-aunt"): a tab
+   * across the card's top (RelationTab), its mark alone when zoomed out.
+   */
+  relation?: Relation;
+  /** Zoomed out past the card's words: how much the tab's mark is scaled up to stay in sight. */
+  relationScale?: number;
   /** Their years on the board's calendar ("1266–1299", "b. 1282"): after the life stage, given up last. */
   years?: string;
   onPointerDown: (e: React.PointerEvent, n: SimNode) => void;
@@ -185,6 +194,8 @@ export const SimNodeView = memo(function SimNodeView({
   dynastyRisk,
   heirAfter,
   celebrate = false,
+  relation,
+  relationScale,
   years,
   markerDefs,
   photo,
@@ -512,6 +523,15 @@ export const SimNodeView = memo(function SimNodeView({
             </text>
           )}
         </g>
+      )}
+      {relation && (
+        <RelationTab
+          relation={relation}
+          cx={(n.w || CARD_MIN_W) / 2}
+          maxW={(n.w || CARD_MIN_W) + 24}
+          words={labels}
+          {...(relationScale ? { scale: relationScale } : {})}
+        />
       )}
     </g>
   );

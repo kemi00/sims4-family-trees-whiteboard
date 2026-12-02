@@ -26,6 +26,7 @@ import { worldIconUrl } from '../lib/places.ts';
 import { markerColor } from '../lib/markers.ts';
 import { DivorcePill, HeartPill, OffPlanMark, RingPill, SecretLoversPill } from './EdgeLayer.tsx';
 import { LockGlyph } from './LockGlyph.tsx';
+import { RelationGlyph } from './RelationTab.tsx';
 import { UnhousedGlyph } from './UnhousedGlyph.tsx';
 
 /** Width and height of every sample, so the meanings line up in one column. */
@@ -142,6 +143,20 @@ function CardSample({ label, kind }: { label: string; kind: 'dead' | 'added' }) 
           <path d="M21 2.2 V5.8 M19.2 4 H22.8" stroke="#fff" strokeWidth={1.2} />
         </>
       )}
+    </Sample>
+  );
+}
+
+/** A relative's tab, as the board hangs it on their card: across the card's top, with its mark. */
+function TabSample({ label, mark }: { label: string; mark: 'game' | 'board' }) {
+  return (
+    <Sample label={label}>
+      <rect x={1.5} y={6.5} width={23} height={12} rx={3} fill="#fff" stroke={SAMPLE_HH} strokeWidth={1.3} />
+      <rect x={5} y={2} width={16} height={9} rx={4.5} fill="#fff" stroke="#aeb9c7" strokeWidth={1} />
+      <g transform="translate(9.5 6.5) scale(0.8)">
+        <RelationGlyph mark={mark} />
+      </g>
+      <line x1={13} y1={6.5} x2={17.5} y2={6.5} stroke="#5a6675" strokeWidth={1.5} strokeLinecap="round" />
     </Sample>
   );
 }
@@ -424,6 +439,23 @@ function KeyPanel({
             />
           )}
         </ul>
+        {has('relationTabs') && (
+          <>
+            <h4>The picked sim’s family</h4>
+            <ul>
+              <KeyRow
+                sample={<TabSample label="Tab with a dot" mark="game" />}
+                label="Family in the game"
+                note="the tab says what they are to the sim you picked"
+              />
+              <KeyRow
+                sample={<TabSample label="Tab with a hollow dot" mark="board" />}
+                label="Family on the board only"
+                note="step-family, in-laws, great-grandparents and further: the game doesn't count them"
+              />
+            </ul>
+          </>
+        )}
         <h4>Cards and tags</h4>
         <ul>
           {has('dynastyRoles') && (

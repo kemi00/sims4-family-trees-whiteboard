@@ -341,6 +341,13 @@ export function Hint({ introReady = false, iconSlot }: Props) {
               on the banner (or Esc) to end it.
             </li>
             <li>
+              <b>By generation</b>, select a Sim to see what everyone is to
+              them: a tab on each relative's card says <b>Mother</b>,
+              <b> Great-aunt</b> or <b>Mortimer’s aunt</b>, and its tip says
+              how. A dot marks family the game counts, a hollow dot family on
+              the board only.
+            </li>
+            <li>
               <b>Log</b> lists planned (purple) links and links confirmed by a
               game save (gray).
             </li>

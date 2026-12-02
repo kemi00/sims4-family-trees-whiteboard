@@ -28,7 +28,9 @@ export type KeyMark =
   | 'closing'
   | 'householdWarn'
   | 'otherLink'
-  | 'pastLine';
+  | 'pastLine'
+  /** By generation with a sim picked: tabs on their relatives' cards. */
+  | 'relationTabs';
 
 export const ALL_KEY_MARKS: ReadonlySet<KeyMark> = new Set<KeyMark>([
   'secretParent',
@@ -50,6 +52,7 @@ export const ALL_KEY_MARKS: ReadonlySet<KeyMark> = new Set<KeyMark>([
   'householdWarn',
   'otherLink',
   'pastLine',
+  'relationTabs',
 ]);
 
 /** The marks the board shows now: its cards and links as drawn (filters applied). */

@@ -21,6 +21,7 @@ import {
   EDGE_HIT_SCREEN_PX,
   EDGE_SEL_SCREEN_PX,
   LABEL_MIN_K,
+  RELATION_MARK_MIN_PX,
   LONG_PRESS_MS,
   PILL_H,
   SEL_BADGE_MIN_SCREEN_PX,
@@ -112,6 +113,7 @@ import { connectOptions } from '../lib/connectOptions.ts';
 import { isOngoingCouple, isUnionEdge, nextStepLabel, nextSteps, storiesByPair, storySteps, type StoryStep } from '../lib/coupleStory.ts';
 import { Legend } from './Legend.tsx';
 import { keyMarks } from '../lib/keyMarks.ts';
+import { relationsFrom } from '../lib/relations.ts';
 import { markerCounts, markersInUse } from '../lib/markers.ts';
 import { BulkLabels } from './BulkLabels.tsx';
 import { StoryTabs } from './PanelTabs.tsx';
@@ -1702,19 +1704,38 @@ export function WhiteboardStage({ wb, svgRef, stageRef, tipsReady, onOpenSave, o
     return !!e && edgeSourceOf(e) !== 'planned' && endedByPassing(e, (x) => deadIds.has(x));
   };
 
-  /** The marks the board shows now, for the key to explain. */
-  const marksShown = useMemo(
-    () =>
-      keyMarks({
-        nodes: wb.visibleNodes,
-        edges: wb.shownEdges,
-        freeLots: wb.show.groups && wb.freeLots.size > 0,
-        offPlan: wb.offPlan.sims.size > 0 || wb.offPlan.edges.size > 0,
-        closing: [...wb.planTally.values()].some((t) => !!t.closing),
-        householdWarn: wb.show.groups && (wb.overLimit.size > 0 || wb.visibleNodes.some((n) => needsHome(n.gid))),
-      }),
-    [wb.visibleNodes, wb.shownEdges, wb.show.groups, wb.freeLots, wb.offPlan, wb.planTally, wb.overLimit],
+  /**
+   * By generation, with one sim picked, what everyone else is to them: a
+   * tab across each relative's card (relationsFrom). None with more than
+   * one sim picked, or by household.
+   */
+  const relationOf = !wb.genView
+    ? null
+    : wb.multiSel?.kind === 'nodes'
+      ? wb.multiSel.ids.length === 1
+        ? wb.multiSel.ids[0]!
+        : null
+      : wb.sel?.type === 'node'
+        ? wb.sel.id
+        : null;
+  const relations = useMemo(
+    () => (relationOf ? relationsFrom(relationOf, wb.nodes, wb.edges) : null),
+    [relationOf, wb.nodes, wb.edges],
   );
+
+  /** The marks the board shows now, for the key to explain. */
+  const marksShown = useMemo(() => {
+    const out = keyMarks({
+      nodes: wb.visibleNodes,
+      edges: wb.shownEdges,
+      freeLots: wb.show.groups && wb.freeLots.size > 0,
+      offPlan: wb.offPlan.sims.size > 0 || wb.offPlan.edges.size > 0,
+      closing: [...wb.planTally.values()].some((t) => !!t.closing),
+      householdWarn: wb.show.groups && (wb.overLimit.size > 0 || wb.visibleNodes.some((n) => needsHome(n.gid))),
+    });
+    if (relations && wb.visibleNodes.some((n) => relations.has(n.id))) out.add('relationTabs');
+    return out;
+  }, [wb.visibleNodes, wb.shownEdges, wb.show.groups, wb.freeLots, wb.offPlan, wb.planTally, wb.overLimit, relations]);
 
   // The board's labels some sim on it carries: the Key explains those.
   const markersShown = useMemo(() => markersInUse(wb.visibleNodes, wb.markers), [wb.visibleNodes, wb.markers]);
@@ -2214,6 +2235,12 @@ export function WhiteboardStage({ wb, svgRef, stageRef, tipsReady, onOpenSave, o
                   return crest ? { crest } : {};
                 })()}
                 celebrate={wb.celebrateIds.has(n.id)}
+                {...(() => {
+                  const relation = relations?.get(n.id);
+                  if (!relation) return {};
+                  // Zoomed past the words, the mark keeps RELATION_MARK_MIN_PX on screen.
+                  return labels ? { relation } : { relation, relationScale: Math.max(1, RELATION_MARK_MIN_PX / (18 * k)) };
+                })()}
                 selected={
                   (wb.sel?.type === 'node' && wb.sel.id === n.id) ||
                   !!selectedNodeIds?.has(n.id)
