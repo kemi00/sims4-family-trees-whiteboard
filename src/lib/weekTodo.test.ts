@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import type { SaveGameInfo, SimNode } from '../types/whiteboard.ts';
 import { TICKS_PER_DAY, TICKS_PER_HOUR } from './lifeClock.ts';
-import { gameWeek, weekTodo, weekdayOf } from './weekTodo.ts';
+import { gameWeek, householdsText, weekTodo, weekdayOf } from './weekTodo.ts';
 
 // Slot 10 after Bella Goth died: Day 2 (a Monday), 7:01 AM, Short lifespan, only the active household ages.
 const CLOCK = TICKS_PER_DAY + 7 * TICKS_PER_HOUR + Math.round(TICKS_PER_HOUR / 60);
@@ -97,7 +97,14 @@ describe('the week’s to-do', () => {
   it('asks for new outfits everywhere when a calendar decade begins this week', () => {
     // A year every sim day from 1295: 1300 begins on Day 6.
     const todo = weekTodo({ nodes: [teen('Cassandra', 9)], saveGame: game(), calendar: { startYear: 1295, daysPerYear: 1 }, scope: 'all' });
-    assert.deepEqual(todo.items.map((i) => i.text), ['The 1300s begin on Day 6: new outfits for the Goths']);
+    assert.deepEqual(todo.items.map((i) => i.text), ['The 1300s begin on Day 6: new outfits for the Goth household']);
+  });
+
+  it('names households as the game does, never made plural', () => {
+    assert.equal(householdsText([]), 'every household');
+    assert.equal(householdsText(['Green Gables']), 'the Green Gables household');
+    assert.equal(householdsText(['Goth', 'Watson Family']), 'the Goth and Watson Family households');
+    assert.equal(householdsText(['Green Gables', 'Spencer-Kim-Lewis', 'Goth', 'Capp']), 'the Green Gables and Spencer-Kim-Lewis households and 2 more');
   });
 
   it('leaves out the dead, planned sims and pets', () => {

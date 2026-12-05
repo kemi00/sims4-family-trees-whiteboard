@@ -61,12 +61,17 @@ function aStage(stage: string): string {
   return `${/^[AEIOU]/.test(stage) ? 'an' : 'a'} ${stage}`;
 }
 
-/** "the Goths, the Capps and 3 more households". */
-function householdsText(names: string[]): string {
-  const shown = names.slice(0, 2).map((h) => `the ${h}s`);
-  const more = names.length - shown.length;
-  if (more > 0) return `${shown.join(', ')} and ${more} more ${more === 1 ? 'household' : 'households'}`;
-  return shown.length === 2 ? `${shown[0]} and ${shown[1]}` : (shown[0] ?? 'every household');
+/**
+ * "the Goth household", "the Goth and Capp households", "the Green Gables
+ * and Spencer-Kim-Lewis households and 3 more": names as the game has them,
+ * never made plural ("the Green Gabless" was wrong, as was "the Watson Familys").
+ */
+export function householdsText(names: string[]): string {
+  const [a, b] = names;
+  if (a === undefined) return 'every household';
+  if (b === undefined) return `the ${a} household`;
+  const more = names.length - 2;
+  return `the ${a} and ${b} households${more > 0 ? ` and ${more} more` : ''}`;
 }
 
 /**
